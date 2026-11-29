@@ -24,11 +24,12 @@
      lifts the visible button 8dp above the dialog's bottom edge. Paired with
      minHeight 56dp (was 48) in Fabularium.Dialog.Button (values/styles.xml), so the
      outlined box itself stays the same size. Keep day and night copies in step. -->
+<!-- ← Button spacing: insetTop 10dp (was 2) lowers the buttons 8dp; insetBottom 18dp (was 10) puts the pop-up edge 16dp further below them; minHeight 72dp in Fabularium.Dialog.Button (values/styles.xml) = 48 + 8 + 16 keeps the box the same size. Keep day and night in step. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:insetBottom="10dp"
+    android:insetBottom="18dp"
     android:insetLeft="2dp"
     android:insetRight="2dp"
-    android:insetTop="2dp">
+    android:insetTop="10dp">
     <shape android:shape="rectangle">
         <solid android:color="#FFFFFF" />
         <stroke android:width="2dp" android:color="#000000" />
