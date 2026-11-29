@@ -19,6 +19,8 @@
  */
 package com.luxlunae.fabularium.play;
 
+import com.luxlunae.fabularium.EinkCover;
+import com.luxlunae.fabularium.ThemePrefs;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -757,6 +759,15 @@ public class IFictionRecord {
                 }
             }
             bmp.recycle();
+
+            // New cover while in e-ink mode: make its e-ink version straight away.
+            // (Always called from a background thread: metadata download / database refresh.)
+            if (ThemePrefs.isEInk(c)) {
+                File gameDir = EinkCover.gameDataDir(c, filePath);
+                if (gameDir != null) {
+                    EinkCover.createFor(gameDir);
+                }
+            }
         }
     }
 }

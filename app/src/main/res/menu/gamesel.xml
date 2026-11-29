@@ -76,6 +76,13 @@
     <item
         android:id="@+id/action_downloadMissingMetadata"
         android:title="Download Missing Metadata"
-        app:showAsAction="never" />    
+        app:showAsAction="never" />
+
+    <!-- Make cover-eink.png (14-shade dithered greyscale) for every game's cover.
+         Up-to-date ones are skipped. Shown in e-ink mode. See EinkCover.java. -->
+    <item
+        android:id="@+id/action_createEinkCovers"
+        android:title="Create E-ink Covers"
+        app:showAsAction="never" />
 
 </menu>

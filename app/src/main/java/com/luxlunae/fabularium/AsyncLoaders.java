@@ -48,7 +48,8 @@ import java.lang.ref.WeakReference;
  *  - Full:  the cover's real pixel size, shrunk only if wider than the TextView
  *           (About pop-up), keeping its aspect ratio.
  *
- * Covers are looked up in gamedata/<game file name>/ as EinkCover.jpg, then cover.png.
+ * Which file is used (cover-eink.png in e-ink mode, else the colour cover) is decided by
+ * EinkCover.displayCover().
  * Decoded bitmaps are cached per file AND per size, so the grid and the About
  * pop-up never share (and resize) each other's images.
  */
@@ -136,26 +137,19 @@ public class AsyncLoaders {
         task.execute();
     }
 
-    /** gamedata/<game file name, lower case>/EinkCover.jpg, else cover.png, else null. */
+    /**
+     * The cover to show: cover-eink.png in e-ink mode (if up to date), otherwise the colour
+     * cover. See EinkCover.displayCover(). (Was: EinkCover.jpg, else cover.png, in every mode.)
+     */
     @Nullable
     private static File findCover(@NonNull Context c, @NonNull String filePath) {
-        try {
-            String folder = new File(filePath).getName().toLowerCase();
-            String dir = GLKConstants.getDir(c, GLKConstants.SUBDIR.GAMEDATA) + "/" + folder + "/";
-            File eink = new File(dir + "EinkCover.jpg");
-            if (eink.exists()) {
-                return eink;
-            }
-            File png = new File(dir + "cover.png");
-            return png.exists() ? png : null;
-        } catch (IOException | SecurityException e) {
-            return null;
-        }
+        return EinkCover.displayCover(c, filePath);
     }
 
     @NonNull
     private static String cacheKey(@NonNull File cover, int size, boolean full) {
-        return cover.getAbsolutePath() + "@" + (full ? FULL : String.valueOf(size));
+        // lastModified: a regenerated cover-eink.png (same path) must not reuse the old bitmap
+        return cover.getAbsolutePath() + "#" + cover.lastModified() + "@" + (full ? FULL : String.valueOf(size));
     }
 
     /**

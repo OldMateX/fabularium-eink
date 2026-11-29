@@ -25,6 +25,10 @@
     <item
         android:id="@+id/action_getMetadata"
         android:title="@string/menu_get_metadata" />
+    <!-- Make (or remake) cover-eink.png for this game only. See EinkCover.java. -->
+    <item
+        android:id="@+id/action_createEinkCover"
+        android:title="Create E-ink Cover" />
     <item
         android:id="@+id/action_removeFromGameLibrary"
         android:title="@string/menu_remove_from_game_library" />

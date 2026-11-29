@@ -122,6 +122,28 @@ public class AsyncProgressFragment extends Fragment {
         }
     }
 
+    /**
+     * "Create E-ink Covers" (gameDir == null: every game, skipping up-to-date ones) or
+     * "Create E-ink Cover" for one game folder (always remade). Shows the usual spinner,
+     * with a running count for the batch.
+     */
+    public void createEinkCovers(@NonNull Resources res, @NonNull CreateEinkCoversCallback callback,
+                                 @NonNull Context c, @Nullable File gameDir) {
+        if (!mIsTaskRunning) {
+            mTask = new CreateEinkCoversTask(this, callback, c, gameDir);
+            mProgressMessage = res.getString(R.string.progress_spinner_creating_eink_covers);
+            ((CreateEinkCoversTask) mTask).execute();
+        }
+    }
+
+    /** Replaces the spinner's text while a task is running (used for "12 / 85" counts). */
+    void setProgressText(@NonNull String text) {
+        mProgressMessage = text;   // also used if the dialog is re-created after a rotation
+        if (mProgressDialog != null && mProgressDialog.isShowing()) {
+            mProgressDialog.setMessage(text);
+        }
+    }
+
     public void downloadMetadata(@NonNull Resources res, @NonNull DownloadMetadataCallback callback, @NonNull Context c, @NonNull String serverUrl, @NonNull IFictionRecord[] ifrs) {
         if (!mIsTaskRunning) {
             mTask = new DownloadMetadataTask(this, serverUrl, callback, c);
@@ -221,7 +243,76 @@ public class AsyncProgressFragment extends Fragment {
         void onUnzipFilesPostExecute(@Nullable File[] results);
     }
 
+    /** Result of createEinkCovers(): counts of processed / skipped / failed covers. */
+    public interface CreateEinkCoversCallback {
+        void onCreateEinkCoversPostExecute(@NonNull EinkCover.Result result, boolean singleGame);
+    }
+
     /* Supported tasks follow */
+
+    /** Runs EinkCover.createAll() (or createFor() for one game) off the main thread. */
+    private static class CreateEinkCoversTask extends AsyncTask<Void, Integer, EinkCover.Result> {
+        @NonNull
+        private final AsyncProgressFragment mListener;
+        @NonNull
+        private final WeakReference<CreateEinkCoversCallback> mCallback;
+        @NonNull
+        private final Context mAppContext;   // application context: safe to hold during the task
+        @Nullable
+        private final File mGameDir;         // null = all games
+        @NonNull
+        private final String mBaseMessage;
+
+        CreateEinkCoversTask(@NonNull AsyncProgressFragment f, @NonNull CreateEinkCoversCallback callback,
+                             @NonNull Context c, @Nullable File gameDir) {
+            mListener = f;
+            mCallback = new WeakReference<>(callback);
+            mAppContext = c.getApplicationContext();
+            mGameDir = gameDir;
+            mBaseMessage = c.getString(R.string.progress_spinner_creating_eink_covers);
+        }
+
+        @Override
+        protected void onPreExecute() {
+            mListener.onTaskStarted();
+        }
+
+        @Override
+        protected EinkCover.Result doInBackground(Void... unused) {
+            if (mGameDir != null) {
+                EinkCover.Result r = new EinkCover.Result();
+                if (EinkCover.findSource(mGameDir) == null) {
+                    r.skipped++;
+                } else if (EinkCover.createFor(mGameDir)) {
+                    r.processed++;
+                } else {
+                    r.failed++;
+                }
+                return r;
+            }
+            return EinkCover.createAll(mAppContext, (done, total) -> {
+                // Update the count every 10 games (and at the end): each change is an e-ink refresh
+                if (done % 10 == 0 || done == total) {
+                    publishProgress(done, total);
+                }
+            });
+        }
+
+        @Override
+        protected void onProgressUpdate(Integer... v) {
+            mListener.setProgressText(mBaseMessage + " (" + v[0] + " / " + v[1] + ")");
+        }
+
+        @Override
+        protected void onPostExecute(@NonNull EinkCover.Result result) {
+            FabLogger.flush();
+            CreateEinkCoversCallback callback = mCallback.get();
+            if (callback != null) {
+                callback.onCreateEinkCoversPostExecute(result, mGameDir != null);
+            }
+            mListener.onTaskFinished();
+        }
+    }
 
     private static class FileReaderTask extends AsyncTask<File, Void, String> {
         @NonNull

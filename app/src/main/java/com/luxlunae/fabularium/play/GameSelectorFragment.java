@@ -65,6 +65,8 @@ import com.luxlunae.fabularium.UrlDialogFragment;
 import com.luxlunae.glk.GLKActivity;
 import com.luxlunae.glk.GLKConstants;
 import com.luxlunae.fabularium.CoverSize;
+import com.luxlunae.fabularium.EinkCover;
+import com.luxlunae.fabularium.ThemePrefs;
 import com.luxlunae.glk.GLKUtils;
 
 import java.io.File;
@@ -78,7 +80,8 @@ import java.io.IOException;
 public class GameSelectorFragment extends Fragment
         implements AdapterView.OnItemClickListener, AdapterView.OnItemLongClickListener,
         LoaderManager.LoaderCallbacks<Cursor>, SimpleCursorAdapter.ViewBinder,
-        AsyncProgressFragment.RefreshDbCallbacks, PopupMenu.OnMenuItemClickListener, AsyncProgressFragment.DownloadMetadataCallback {
+        AsyncProgressFragment.RefreshDbCallbacks, PopupMenu.OnMenuItemClickListener, AsyncProgressFragment.DownloadMetadataCallback,
+        AsyncProgressFragment.CreateEinkCoversCallback {   // ← "Create E-ink Cover(s)" results
     private final static String DB_LOADER_SORT_ORDER = "com.luxlunae.fabularium.GAME_SORT_ORDER";
     private final static String DB_LOADER_SORT_ASC = "com.luxlunae.fabularium.GAME_SORT_ASC";
     private final static String DB_REFRESH_TAG = "com.luxlunae.fabularium.GAME_REFRESH_DB_TAG";
@@ -449,6 +452,14 @@ public class GameSelectorFragment extends Fragment
                 return true;
             }
 			
+            case R.id.action_createEinkCovers: {
+                // E-ink versions of every cover (up-to-date ones are skipped). See EinkCover.java.
+                AsyncProgressFragment f = new AsyncProgressFragment();
+                act.getSupportFragmentManager().beginTransaction().add(f, "frag_eink_covers").commit();
+                f.createEinkCovers(act.getResources(), this, act, null);
+                return true;
+            }
+
             case R.id.action_downloadMissingMetadata: {
                 // Only download metadata for games with no description
                 SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(act);
@@ -641,6 +652,24 @@ public class GameSelectorFragment extends Fragment
                 f.downloadMetadata(act.getResources(), this, act, metadataUrl, ifrs);
                 return true;
             }
+            case R.id.action_createEinkCover: {
+                // E-ink version of this one game's cover, remade even if it already exists
+                Cursor cursor = (Cursor) mGridView.getItemAtPosition(mSelPosition);
+                String ifid = cursor.getString(1);  // assume this is the IFID, based on the way we created the adaptor
+                SQLiteDatabase dbReader = mDbHelper.getReadableDatabase();
+                IFictionRecord ifr = IFictionDbHelper.get(ifid, dbReader);
+                dbReader.close();
+                File gameDir = (ifr != null) ? EinkCover.gameDataDir(act, ifr.file_path) : null;
+                if (gameDir == null) {
+                    Toast.makeText(act, "Cannot find this game's data folder. You need to refresh the database.",
+                            Toast.LENGTH_LONG).show();
+                    return true;
+                }
+                AsyncProgressFragment f = new AsyncProgressFragment();
+                act.getSupportFragmentManager().beginTransaction().add(f, "frag_eink_cover").commit();
+                f.createEinkCovers(act.getResources(), this, act, gameDir);
+                return true;
+            }
             case R.id.action_removeFromGameLibrary: {
                 Cursor cursor = (Cursor) mGridView.getItemAtPosition(mSelPosition);
                 final String ifid = cursor.getString(1);  // assume this is the IFID, based on the way we created the adaptor
@@ -826,6 +855,37 @@ public class GameSelectorFragment extends Fragment
     public void onPostExecute() {
         // Hide the progress dialog
         restartLoader();
+    }
+
+    /**
+     * "Create E-ink Cover(s)" finished: show what happened, then rebuild the screen in
+     * e-ink mode so the grid swaps to the new covers (cells skip reloading the same game).
+     */
+    @Override
+    public void onCreateEinkCoversPostExecute(@NonNull EinkCover.Result r, boolean singleGame) {
+        final FragmentActivity act = getActivity();
+        if (act == null || act.isFinishing()) {
+            return;
+        }
+        String msg;
+        if (singleGame) {
+            msg = (r.processed > 0) ? "E-ink cover created."
+                    : (r.failed > 0) ? "Couldn't create the e-ink cover (the cover image couldn't be read or saved)."
+                    : "This game has no cover image.";
+        } else {
+            msg = "Processed: " + r.processed + "\n"
+                    + "Skipped:   " + r.skipped + "  (no cover, or already up to date)\n"
+                    + "Failed:    " + r.failed;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(act);
+        builder.setTitle(singleGame ? "Create E-ink Cover" : "Create E-ink Covers");
+        builder.setMessage(msg);
+        builder.setPositiveButton(R.string.dialog_ok, (d, which) -> {
+            if (r.processed > 0 && ThemePrefs.isEInk(act)) {
+                act.recreate();   // show the new e-ink covers now
+            }
+        });
+        builder.show();
     }
 
     @Override

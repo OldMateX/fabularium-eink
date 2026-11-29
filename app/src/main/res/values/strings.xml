@@ -84,6 +84,8 @@
     <string name="progress_spinner_renaming_files">Renaming items</string>
     <string name="progress_spinner_downloading_metadata">Downloading metadata</string>
     <string name="progress_spinner_reading_files">Reading file(s)</string>
+    <!-- Spinner text for Create E-ink Cover(s); a "(12 / 85)" count is appended during the batch -->
+    <string name="progress_spinner_creating_eink_covers">Creating e-ink covers</string>
 
     <string name="glk_exit_prompt">\n\u2014 Game over. Press any key to exit. \u2014</string>
     <string name="glk_force_quit_title">Exit game</string>
