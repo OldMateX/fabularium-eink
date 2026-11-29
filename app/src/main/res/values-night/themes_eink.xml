@@ -63,7 +63,10 @@
         <item name="android:windowAnimationStyle">@style/NoAnim</item>
         <!-- ← black fill + white border (night drawable) -->
         <item name="android:windowBackground">@drawable/eink_dialog_background</item>
-        <item name="android:background">#000000</item>
+        <!-- ← REMOVED android:background=#000000: it painted every child view black and hid the white border -->
+        <item name="android:textColorPrimary">#FFFFFF</item>   <!-- ← was inherited #000000 from Theme.Fabularium.Dialog: title, message, buttons -->
+        <item name="android:textColorSecondary">#CCCCCC</item>   <!-- ← Light parent's default is dark grey -->
+        <item name="android:textColorTertiary">#CCCCCC</item>   <!-- ← plain TextViews (TextAppearance.AppCompat.Small) read this -->
 
         <!-- Surface: black, text: white -->
         <item name="colorSurface">#000000</item>
@@ -77,6 +80,6 @@
         <!-- Button text: white (used by AppCompat dialog buttons) -->
         <item name="colorPrimary">#FFFFFF</item>
         <item name="colorAccent">#FFFFFF</item>
-    </style>
+</style>
 
 </resources>   

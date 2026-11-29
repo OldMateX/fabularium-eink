@@ -62,7 +62,8 @@
         <item name="android:windowAnimationStyle">@style/NoAnim</item>
         <!-- ← white fill + black border (day drawable) -->
         <item name="android:windowBackground">@drawable/eink_dialog_background</item>
-        <item name="android:background">#FFFFFF</item>
+        <!-- ← REMOVED android:background=#FFFFFF: as a theme attr it gave every child view a solid
+               white background, painting over the drawable's border. The window drawable supplies the fill. -->
 
         <!-- Surface: white, text: black -->
         <item name="colorSurface">#FFFFFF</item>

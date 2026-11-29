@@ -31,15 +31,16 @@
         <item name="colorAccent">#FFFFFF</item>
     </style>
 
-    <!-- Popup/dropdown overlay: white text on black -->
+    <!-- Popup/dropdown overlay: white text on black with white outline -->
     <style name="ThemeOverlay.Fabularium.Popup" parent="ThemeOverlay.AppCompat">
         <item name="colorBackgroundFloating">#000000</item>
         <item name="android:colorBackground">#000000</item>
-        <!-- ⚠️ This is black — should be #FFFFFF for visible text on dark bg -->
-        <item name="android:textColorPrimary">#000000</item>
-        <!-- ⚠️ Dark grey on black is nearly invisible — try #CCCCCC -->
-        <item name="android:textColorSecondary">#333333</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>   <!-- ← was #000000: black text on black -->
+        <item name="android:textColorSecondary">#CCCCCC</item>   <!-- ← was #333333: unreadable on black -->
+        <item name="colorOnSurface">#FFFFFF</item>   <!-- ← Material3 menu text appearances read this, not textColorPrimary -->
+        <item name="android:background">@null</item>   <!-- ← cancels the white android:background leaking from night ThemeOverlay.Fabularium.Toolbar -->
         <item name="android:popupBackground">@drawable/eink_popup_background</item>
+        <item name="popupMenuStyle">@style/Widget.Fabularium.PopupMenu</item>   <!-- ← matches the day overlay -->
     </style>
 
 </resources>   

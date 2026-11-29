@@ -63,9 +63,10 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:theme="@style/ThemeOverlay.Fabularium.Toolbar"
-            app:popupTheme="@style/Theme.Fabularium"
+            app:popupTheme="@style/ThemeOverlay.Fabularium.Popup"
             app:navigationIconTint="?attr/colorOnPrimary" />
-            
+            <!-- ↑ popupTheme was @style/Theme.Fabularium: 
+            a full theme, so the e-ink popup styles never applied -->
 
     </LinearLayout>
 

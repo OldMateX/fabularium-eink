@@ -42,4 +42,15 @@
         android:id="@+id/SingleTextEditor"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/IDEtoolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/colorPrimary"
+        android:theme="@style/ThemeOverlay.Fabularium.Toolbar"
+        app:popupTheme="@style/ThemeOverlay.Fabularium.Popup"
+        app:navigationIconTint="?attr/colorOnPrimary" />
+        <!-- ↑ popupTheme was @style/Theme.Fabularium -->
+
 </LinearLayout>

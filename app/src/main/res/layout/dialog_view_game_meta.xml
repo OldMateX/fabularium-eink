@@ -31,5 +31,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
+        android:textColor="?android:attr/textColorPrimary"
         android:typeface="sans" />
+        <!-- ↑ textColor ADDED: it defaulted to textColorTertiary (grey in day, black at night).
+               Now pure black in day, pure white at night. -->
 </ScrollView>
