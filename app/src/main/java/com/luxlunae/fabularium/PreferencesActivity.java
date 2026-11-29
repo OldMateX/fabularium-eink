@@ -38,6 +38,7 @@ import android.preference.PreferenceManager;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
 import android.util.TypedValue;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -125,6 +126,15 @@ public class PreferencesActivity extends Activity {
         // Plain Activity, so AppCompatDelegate.setDefaultNightMode() never reaches it.
         // Force day/night resources from the Dark mode setting (re-read on every recreate()).
         applyOverrideConfiguration(ThemePrefs.nightOverride(newBase));
+    }
+
+    // Volume Key Scrolling on the main settings list
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (VolumePager.handle(getWindow().getDecorView(), event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -333,6 +343,7 @@ public class PreferencesActivity extends Activity {
                 final android.app.Dialog dialog =
                     ((PreferenceScreen) preference).getDialog();
                 if (dialog != null) {
+                    VolumePager.attach(dialog);   // sub-screens are dialogs: the activity never sees their keys
                     getView().postDelayed(new Runnable() {
                         @Override
                         public void run() {

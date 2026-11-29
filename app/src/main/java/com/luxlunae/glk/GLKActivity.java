@@ -50,6 +50,7 @@ import androidx.preference.PreferenceManager;
 import com.luxlunae.fabularium.FabLogger;
 import com.luxlunae.fabularium.MainActivity;
 import com.luxlunae.fabularium.ThemePrefs;
+import com.luxlunae.fabularium.VolumePager;
 import com.luxlunae.fabularium.PreferencesActivity;
 import com.luxlunae.fabularium.PreferencesActivity.ParcelableSharedPrefs;
 import com.luxlunae.fabularium.R;
@@ -784,6 +785,11 @@ Intent intent = getIntent();
 
     @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
+        // Volume Key Scrolling: must come first, or the hardware-keyboard branch below
+        // forwards the volume key to the game as a 0 keycode.
+        if (VolumePager.handle(getWindow().getDecorView(), event)) {
+            return true;
+        }
         if (mModel != null && mModel.mUsingHardwareKeyboard) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 int keyCode = event.getKeyCode();

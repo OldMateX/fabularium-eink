@@ -19,7 +19,7 @@
   -->
 
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <PreferenceScreen android:title="App Appearance">
+    <PreferenceScreen android:title="Game Behaviour">
         <SwitchPreference
             android:defaultValue="0"
             android:key="pref_dark_mode"
@@ -31,10 +31,15 @@
             android:summary="High-contrast B&amp;W theme with no animations or shadows. Optimised for e-ink displays."
             android:title="E-ink mode" />
         <SwitchPreference
-            android:defaultValue="0"
+            android:defaultValue="true"
             android:key="pref_gestures_enabled"
-            android:summary="Enable two-finger swipe gestures for directions in the game window."
-            android:title="Gesture shortcuts" />
+            android:summary="Swipe on the game text to travel: up = n, down = s, diagonals = ne, se, sw, nw."
+            android:title="Swipe Travel" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="pref_volume_paging"
+            android:summary="Volume down / up turns the page in games, game lists, settings and the About pop-up."
+            android:title="Volume Key Scrolling" />
     </PreferenceScreen>   
     <PreferenceScreen android:title="Typography">
         <PreferenceCategory android:title="Main Screen">

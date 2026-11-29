@@ -42,6 +42,8 @@ import android.view.MotionEvent;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
 
+import com.luxlunae.fabularium.GamePrefs;
+import com.luxlunae.fabularium.VolumePager;
 import com.luxlunae.glk.GLKActivity;
 import com.luxlunae.glk.GLKConstants;
 import com.luxlunae.glk.GLKLogger;
@@ -81,7 +83,7 @@ import static com.luxlunae.glk.model.stream.window.GLKWindowM.ModifierFlag.FLAG_
  * LONG PRESS: toggles the system keyboard (show if hidden, hide if shown).
  */
 @SuppressLint("ViewConstructor")
-public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.ScrollChild {
+public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.ScrollChild, VolumePager.Pageable {
 
     private static final int ID_PASTE = android.R.id.paste;
 
@@ -538,6 +540,19 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
         }
     }
 
+    /**
+     * Volume Key Scrolling: one screenful, snapped so no line is cut in half.
+     * The text is drawn mVOffset below the top (only non-zero when it doesn't fill the window).
+     */
+    @Override
+    public void pageBy(int direction) {
+        if (mLayout == null) {
+            return;
+        }
+        int y = VolumePager.snapToLines(mLayout, mVOffset, getScrollY(), mHeightLessPadding, direction);
+        scrollTo(getScrollX(), Math.max(0, y));   // HVScrollView.scrollTo clamps the bottom end
+    }
+
     // ------------------------------------------------------------------
     // Clipboard / buffered input
     // ------------------------------------------------------------------
@@ -771,7 +786,7 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
 
     @Override
     public boolean onFling(@Nullable MotionEvent e1, @NonNull MotionEvent e2, float velocityX, float velocityY) {
-        if (e1 != null && mComposing) {
+        if (e1 != null && mComposing && GamePrefs.isSwipeTravel(getContext())) {   // Swipe Travel switch
             float density = getResources().getDisplayMetrics().density;
             float dx = e2.getX() - e1.getX();
             float dy = e1.getY() - e2.getY();  // screen Y grows downwards; flip so "up" is positive

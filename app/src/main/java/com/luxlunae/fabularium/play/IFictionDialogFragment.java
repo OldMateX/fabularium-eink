@@ -37,6 +37,7 @@ import android.widget.TextView;
 import com.luxlunae.fabularium.AsyncLoaders;
 import com.luxlunae.fabularium.MainActivity;
 import com.luxlunae.fabularium.R;
+import com.luxlunae.fabularium.VolumePager;
 import com.luxlunae.glk.GLKUtils;
 
 /**
@@ -99,7 +100,9 @@ public class IFictionDialogFragment extends DialogFragment {
         });
 
         // Create the AlertDialog object and return it
-        return builder.create();
+        AlertDialog dialog = builder.create();
+        VolumePager.attach(dialog);   // Volume Key Scrolling inside the About/metadata pop-up
+        return dialog;
     }
 
     /**
