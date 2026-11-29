@@ -176,6 +176,9 @@ public class MainActivity extends AppCompatActivity
         return null;
     }
 
+    // Dark/e-ink settings this activity was built with; compared in onResume()
+    private String mThemeStamp;
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         FabLogger.initialise(this);
@@ -184,9 +187,9 @@ public class MainActivity extends AppCompatActivity
         }
 
         // Apply theme before super.onCreate()
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        boolean dark = prefs.getBoolean("pref_dark_mode", false);
-        boolean eink = prefs.getBoolean("pref_eink_mode", false);
+        boolean dark = ThemePrefs.isDark(this);
+        boolean eink = ThemePrefs.isEInk(this);
+        mThemeStamp = ThemePrefs.stamp(this);
 
         AppCompatDelegate.setDefaultNightMode(
             dark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
@@ -194,7 +197,7 @@ public class MainActivity extends AppCompatActivity
         setTheme(eink ? R.style.Theme_Fabularium_EInk : R.style.Theme_Fabularium);
         if (eink) {
             getWindow().setWindowAnimations(0);
-        }   
+        }
 
         super.onCreate(savedInstanceState);
         Intent intent = getIntent();
@@ -243,13 +246,18 @@ public class MainActivity extends AppCompatActivity
     @Override
     public void onResume() {
         super.onResume();
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        boolean dark = prefs.getBoolean("pref_dark_mode", false);
-        int expected = dark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO;
-        if (AppCompatDelegate.getDefaultNightMode() != expected) {
-            AppCompatDelegate.setDefaultNightMode(expected);
+        // Settings may have changed while we were in the back stack. Rebuild so every
+        // toolbar, popup and dialog picks up the new theme, not just new windows.
+        if (!ThemePrefs.stamp(this).equals(mThemeStamp)) {
+            int expected = ThemePrefs.isDark(this)
+                    ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO;
+            if (AppCompatDelegate.getDefaultNightMode() != expected) {
+                AppCompatDelegate.setDefaultNightMode(expected);   // recreates this activity itself
+            } else {
+                recreate();   // e-ink changed: AppCompat won't recreate for that, so do it here
+            }
         }
-    }   
+    }
 
     @Override
     public void onStop() {

@@ -23,10 +23,10 @@
         <item name="colorSurfaceContainerLow">#000000</item>
         <item name="colorSurfaceContainerHigh">#000000</item>
 
-        <!-- ⚠️ Both are black — primary buttons will be invisible on black bg.
-             Consider: colorPrimary=#FFFFFF, colorOnPrimary=#000000 -->
-        <item name="colorPrimary">#000000</item>
-        <item name="colorOnPrimary">#000000</item>
+        <!-- Primary: white (buttons, FAB, IDE toolbar background) -->
+        <item name="colorPrimary">#FFFFFF</item>   <!-- ← was #000000 -->
+        <!-- Text/icons ON primary: black -->
+        <item name="colorOnPrimary">#000000</item>   <!-- ← was #000000 too, so content on primary was invisible -->
         <!-- Accent: white -->
         <item name="colorAccent">#FFFFFF</item>
     </style>

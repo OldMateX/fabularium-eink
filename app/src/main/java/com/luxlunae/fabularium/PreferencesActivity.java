@@ -120,9 +120,16 @@ public class PreferencesActivity extends Activity {
     }   
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(newBase);
+        // Plain Activity, so AppCompatDelegate.setDefaultNightMode() never reaches it.
+        // Force day/night resources from the Dark mode setting (re-read on every recreate()).
+        applyOverrideConfiguration(ThemePrefs.nightOverride(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        boolean eink = prefs.getBoolean("pref_eink_mode", true);   
+        boolean eink = ThemePrefs.isEInk(this);   // was a local read with default TRUE (everywhere else: false)
         setTheme(eink ? R.style.Theme_Fabularium_EInk : R.style.Theme_Fabularium);
 
         super.onCreate(savedInstanceState);

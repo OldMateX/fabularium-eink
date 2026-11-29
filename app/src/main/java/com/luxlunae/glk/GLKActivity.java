@@ -22,6 +22,7 @@ package com.luxlunae.glk;
 import android.annotation.SuppressLint;
 import androidx.appcompat.app.AppCompatDelegate;   
 import androidx.lifecycle.ViewModelProviders;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -48,6 +49,7 @@ import androidx.preference.PreferenceManager;
 
 import com.luxlunae.fabularium.FabLogger;
 import com.luxlunae.fabularium.MainActivity;
+import com.luxlunae.fabularium.ThemePrefs;
 import com.luxlunae.fabularium.PreferencesActivity;
 import com.luxlunae.fabularium.PreferencesActivity.ParcelableSharedPrefs;
 import com.luxlunae.fabularium.R;
@@ -113,22 +115,30 @@ public class GLKActivity extends FragmentActivity
      *                           then this Bundle contains the data it most recently supplied in
      *                           onSaveInstanceState(Bundle). Note: Otherwise it is null.
      */
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(newBase);
+        // This is a FragmentActivity, so AppCompatDelegate.setDefaultNightMode() never reaches it.
+        // Force day/night resources from the Dark mode setting instead of the system setting.
+        applyOverrideConfiguration(ThemePrefs.nightOverride(newBase));
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         GLKLogger.initialise(this);
 
-// Apply theme before super.onCreate()
-SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-boolean dark = prefs.getBoolean("pref_dark_mode", false);
-boolean eink = prefs.getBoolean("pref_eink_mode", false);
+        // Apply theme before super.onCreate()
+        boolean dark = ThemePrefs.isDark(this);
+        boolean eink = ThemePrefs.isEInk(this);
 
-AppCompatDelegate.setDefaultNightMode(
-    dark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
+        // Still needed: AppCompat dialogs shown here (e.g. the Back warning) read this value
+        AppCompatDelegate.setDefaultNightMode(
+            dark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
 
-setTheme(eink ? R.style.Theme_Fabularium_EInk_Translucent : R.style.Theme_Fabularium);
+        setTheme(eink ? R.style.Theme_Fabularium_EInk_Translucent : R.style.Theme_Fabularium);
 
-super.onCreate(savedInstanceState);   
+        super.onCreate(savedInstanceState);
 
 Intent intent = getIntent();
 

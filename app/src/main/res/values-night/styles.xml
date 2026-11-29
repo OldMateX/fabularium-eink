@@ -1,7 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
     <!-- Toolbar overlay: white bg, black icons (night mode) -->
     <style name="ThemeOverlay.Fabularium.Toolbar" parent="ThemeOverlay.AppCompat.Light">
         <item name="android:background">#FFFFFF</item>
     </style>
-</resources>   
+
+    <!-- ═══════════════════════════════════════════════════════════
+         DIALOG THEME (NIGHT): white text on black, white border.
+         Replaces the day version in values/styles.xml when night mode is on.
+         Used directly by UrlDialogFragment and by non-e-ink mode, and is
+         the parent of Theme.Fabularium.EInk.Dialog (night).
+         ═══════════════════════════════════════════════════════════ -->
+    <style name="Theme.Fabularium.Dialog" parent="Theme.AppCompat.Dialog.Alert">   <!-- ← dark parent (day uses .Light) -->
+        <item name="colorAccent">#FFFFFF</item>   <!-- ← was #000000 (inherited from the day style) -->
+        <item name="colorPrimary">#FFFFFF</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>   <!-- ← title, message -->
+        <item name="android:textColorSecondary">#CCCCCC</item>
+        <item name="android:textColorTertiary">#CCCCCC</item>   <!-- ← plain TextViews -->
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowBackground">@drawable/eink_dialog_background</item>   <!-- ← resolves to drawable-night: black fill, white border -->
+        <item name="android:windowElevation" tools:targetApi="lollipop">0dp</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="buttonBarButtonStyle">@style/Fabularium.Dialog.Button</item>
+    </style>
+
+</resources>
