@@ -17,7 +17,7 @@ import java.util.Locale;
 /**
  * Size of the (square) cover images in the Play and Create grids.
  *
- * Which size:  Settings → Game Behaviour → Cover size (small / medium / large).
+ * Which size:  Settings → App Appearance → Cover size (small / medium / large).
  * What each size means: cover-size.ini in the Fabularium folder (copied from
  * assets/cover-size.ini on first run). Built-in 30 / 60 / 120 dp are used if
  * the file or a line in it is missing or unreadable.

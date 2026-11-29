@@ -65,6 +65,7 @@ import com.luxlunae.fabularium.UrlDialogFragment;
 import com.luxlunae.glk.GLKActivity;
 import com.luxlunae.glk.GLKConstants;
 import com.luxlunae.fabularium.CoverSize;
+import com.luxlunae.fabularium.GamePrefs;   // ← NEW: isListView()
 import com.luxlunae.fabularium.EinkCover;
 import com.luxlunae.fabularium.ThemePrefs;
 import com.luxlunae.glk.GLKUtils;
@@ -88,7 +89,7 @@ public class GameSelectorFragment extends Fragment
     private final static String URL_DIALOG_TAG = "com.luxlunae.fabularium.GAME_URL_DIALOG_TAG";
     private final static String IFICTION_DIALOG_TAG = "com.luxlunae.fabularium.IFICTION_DIALOG_TAG";
 
-    // Cover size now comes from CoverSize (Settings → Game Behaviour → Cover size + cover-size.ini);
+    // Cover size now comes from CoverSize (Settings → App Appearance → Cover size + cover-size.ini);
     // the old fixed ICON_WIDTH / ICON_HEIGHT = 120 dp is "Large" there.
 
     /* Default server and arguments to download XML metadata, given IFID or TUID */
@@ -106,6 +107,9 @@ public class GameSelectorFragment extends Fragment
     private boolean mSortAscending = true;
 
     private GridView mGridView;
+    /** ← NEW: Settings → App Appearance → List view. Read once in onCreate; MainActivity
+     *  recreates the activity (so this fragment too) when it changes. */
+    private boolean mListView;
     private int mSelPosition;
 
     /**
@@ -140,6 +144,7 @@ public class GameSelectorFragment extends Fragment
         }
         mIconWidth = CoverSize.px(requireContext());   // square: same for both
         mIconHeight = mIconWidth;
+        mListView = GamePrefs.isListView(requireContext());   // ← NEW
         mDefaultIcon = GLKUtils.getBitmapFromResource(getResources(), R.drawable.default_game_icon, mIconWidth, mIconHeight);
     }
 
@@ -165,7 +170,13 @@ public class GameSelectorFragment extends Fragment
         empty.setText(R.string.empty_game_list);
         empty.setContentDescription(getString(R.string.empty_game_list));
         mGridView = fr.findViewById(R.id.gvGames);
-        mGridView.setColumnWidth(mIconWidth);   // columns follow the cover size (XML value is only the fallback)
+        if (mListView) {
+            // ← NEW: List view: one game per row, full width. The grid stays a GridView so
+            //   long-press, Volume key pagination (pages by rows) and the loader are unchanged.
+            mGridView.setNumColumns(1);
+        } else {
+            mGridView.setColumnWidth(mIconWidth);   // columns follow the cover size (XML value is only the fallback)
+        }
         return fr;
     }
 
@@ -806,6 +817,9 @@ public class GameSelectorFragment extends Fragment
 
                 // View was recycled for a different game — clear stale image and reload
                 textView.setTag(ifid);
+                if (mListView) {
+                    textView.setTag(R.id.cover_left, Boolean.TRUE);   // ← NEW: list rows get the cover on the left (see AsyncLoaders.setCover)
+                }
                 textView.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
 
                 SQLiteDatabase dbReader = mDbHelper.getReadableDatabase();
@@ -924,7 +938,7 @@ public class GameSelectorFragment extends Fragment
 
         // Set up the grid view
         mAdapter = new SimpleCursorAdapter(act,
-                R.layout.game_selector_cell, null,
+                mListView ? R.layout.game_selector_row : R.layout.game_selector_cell, null,   // ← was always game_selector_cell
                 new String[]{IFictionDbHelper.IFictionEntry.COLUMN_NAME_TITLE, IFictionDbHelper.IFictionEntry.COLUMN_NAME_ENTRY_ID},
                 new int[]{R.id.tvGameInfo, R.id.tvGameInfo}, 0);
         mAdapter.setViewBinder(this);

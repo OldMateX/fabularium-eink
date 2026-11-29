@@ -106,7 +106,7 @@ public class AsyncLoaders {
         }
         BitmapDrawable d = new BitmapDrawable(c.getResources(), icon);
         d.setBounds(0, 0, w, h);   // explicit bounds: intrinsic size depends on bitmap density and was unreliable
-        tv.setCompoundDrawables(null, d, null, null);
+        setCover(tv, d);   // ← was setCompoundDrawables(null, d, null, null): top only
     }
 
     // ------------------------------------------------------------------
@@ -133,7 +133,7 @@ public class AsyncLoaders {
         BitmapWorkerTask task = new BitmapWorkerTask(c, tv, ifid, filePath, w, h, full);
         AsyncDrawable ph = new AsyncDrawable(c.getResources(), placeholder, task);
         ph.setBounds(0, 0, w, h);
-        tv.setCompoundDrawables(null, ph, null, null);
+        setCover(tv, ph);   // ← was setCompoundDrawables(null, ph, null, null): top only
         task.execute();
     }
 
@@ -200,7 +200,7 @@ public class AsyncLoaders {
             int dh = Math.round(b.getHeight() * (dw / (float) b.getWidth()));   // keep aspect ratio
             d.setBounds(0, 0, dw, dh);
         }
-        tv.setCompoundDrawables(null, d, null, null);
+        setCover(tv, d);   // ← was setCompoundDrawables(null, d, null, null): top only
     }
 
     // ------------------------------------------------------------------
@@ -223,11 +223,28 @@ public class AsyncLoaders {
         return true;
     }
 
-    /** The loader attached to the view's top drawable, if it's still a placeholder. */
+    // ← NEW: cover position. Grid cells and the About pop-up keep the cover on top;
+    // Play list-view rows (game_selector_row.xml, tagged R.id.cover_left) put it on the left.
+
+    /** True if this TextView wants its cover on the left (list-view row). */
+    private static boolean coverOnLeft(@NonNull TextView tv) {
+        return tv.getTag(R.id.cover_left) != null;
+    }
+
+    /** Puts the cover drawable in the view's cover slot (left or top). Bounds must already be set. */
+    private static void setCover(@NonNull TextView tv, @Nullable Drawable d) {
+        if (coverOnLeft(tv)) {
+            tv.setCompoundDrawables(d, null, null, null);
+        } else {
+            tv.setCompoundDrawables(null, d, null, null);
+        }
+    }
+
+    /** The loader attached to the view's cover drawable, if it's still a placeholder. */
     @Nullable
     private static BitmapWorkerTask getBitmapWorkerTask(@Nullable TextView tv) {
         if (tv != null) {
-            Drawable top = tv.getCompoundDrawables()[1];
+            Drawable top = tv.getCompoundDrawables()[coverOnLeft(tv) ? 0 : 1];   // ← was always [1] (top)
             if (top instanceof AsyncDrawable) {
                 return ((AsyncDrawable) top).getBitmapWorkerTask();
             }

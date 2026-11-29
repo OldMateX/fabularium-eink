@@ -108,7 +108,8 @@ public class MainActivity extends AppCompatActivity
 
     /** Everything that needs a rebuild of the main screen when it changes. */
     private String currentStamp() {
-        return ThemePrefs.stamp(this) + "|" + CoverSize.stamp(this);
+        return ThemePrefs.stamp(this) + "|" + CoverSize.stamp(this)
+                + "|" + GamePrefs.isListView(this);   // ← NEW: flipping List view redraws the Play tab on return from Settings
     }
 
     @Override

@@ -19,7 +19,9 @@
   -->
 
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <PreferenceScreen android:title="Game Behaviour">
+    <!-- ← renamed from "Game Behaviour". Holds only how things look now; the input
+         switches (Swipe Travel, volume keys, built-in keyboard) moved to "User Input" below. -->
+    <PreferenceScreen android:title="App Appearance">
         <SwitchPreference
             android:defaultValue="0"
             android:key="pref_dark_mode"
@@ -30,16 +32,6 @@
             android:key="pref_eink_mode"
             android:summary="High-contrast B&amp;W theme with no animations or shadows. Optimised for e-ink displays."
             android:title="E-ink mode" />
-        <SwitchPreference
-            android:defaultValue="true"
-            android:key="pref_gestures_enabled"
-            android:summary="Swipe on the game text to travel: up = n, down = s, diagonals = ne, se, sw, nw."
-            android:title="Swipe Travel" />
-        <SwitchPreference
-            android:defaultValue="true"
-            android:key="pref_volume_paging"
-            android:summary="Volume down / up turns the page in games, game lists, settings and the About pop-up."
-            android:title="Volume Key Scrolling" />
         <!-- Cover size in the Play and Create grids. What each size means (in dp)
              is set in cover-size.ini in the Fabularium folder; see CoverSize.java. -->
         <ListPreference
@@ -49,7 +41,35 @@
             android:key="pref_cover_size"
             android:summary="Size of game covers in Play and Create. Edit cover-size.ini to change what each size means."
             android:title="Cover size" />
-    </PreferenceScreen>   
+        <!-- ← NEW: Play tab as a list, one game per row. See GamePrefs.isListView()
+             and layout/game_selector_row.xml. -->
+        <SwitchPreference
+            android:defaultValue="false"
+            android:key="pref_list_view"
+            android:summary="Show games in Play as a list, one per row: cover on the left, the whole title beside it."
+            android:title="List view" />
+    </PreferenceScreen>
+    <!-- ← NEW sub-menu. Keys are unchanged, so existing on/off values carry over. -->
+    <PreferenceScreen android:title="User Input">
+        <!-- ← moved here from the bottom of the main Settings list -->
+        <SwitchPreference
+            android:defaultValue="1"
+            android:key="pref_useBuiltinKeyboard"
+            android:summary="If enabled, input will be via the built-in keyboard, which is optimised for interactive fiction. If disabled, input will be via your selected system keyboard. If a hardware keyboard is connected, this setting has no effect. We recommend you enable this setting unless the built-in keyboard is causing issues for you. Note: you can customise the built-in keyboard to use non-Latin scripts by editing keyboards.ini."
+            android:title="Use built-in keyboard" />
+        <!-- ← moved from Game Behaviour; renamed from "Volume Key Scrolling" -->
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="pref_volume_paging"
+            android:summary="Volume down / up turns the page in games, game lists, settings and the About pop-up."
+            android:title="Volume key pagination" />
+        <!-- ← moved from Game Behaviour -->
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="pref_gestures_enabled"
+            android:summary="Swipe on the game text to travel: up = n, down = s, diagonals = ne, se, sw, nw."
+            android:title="Swipe Travel" />
+    </PreferenceScreen>
     <PreferenceScreen android:title="Typography">
         <PreferenceCategory android:title="Main Screen">
             <EditTextPreference
@@ -399,11 +419,7 @@
         android:key="pref_autoResizeLargeImages"
         android:summary="If enabled, images that exceed their parent window's width will be rescaled to fit."
         android:title="Auto-resize large images" />
-    <SwitchPreference
-        android:defaultValue="1"
-        android:key="pref_useBuiltinKeyboard"
-        android:summary="If enabled, input will be via the built-in keyboard, which is optimised for interactive fiction. If disabled, input will be via your selected system keyboard. If a hardware keyboard is connected, this setting has no effect. We recommend you enable this setting unless the built-in keyboard is causing issues for you. Note: you can customise the built-in keyboard to use non-Latin scripts by editing keyboards.ini."
-        android:title="Use built-in keyboard" />
+    <!-- ← "Use built-in keyboard" moved to Settings → User Input -->
     <SwitchPreference
         android:defaultValue="0"
         android:key="pref_showRawHTML"

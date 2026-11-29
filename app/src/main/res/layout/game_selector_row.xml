@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (C) 2017 Tim Cadogan-Cowper.
+  ~
+  ~ This file is part of Fabularium.
+  ~
+  ~ Fabularium is free software; you can redistribute it and/or
+  ~ modify it under the terms of the GNU General Public License
+  ~ as published by the Free Software Foundation; either version 2
+  ~ of the License, or (at your option) any later version.
+  ~
+  ~ This program is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with Fabularium; if not, write to the Free Software
+  ~ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+  -->
+<!-- ← NEW: one row of the Play tab in List view (Settings → App Appearance → List view).
+     Cover on the LEFT (set in code by AsyncLoaders, square, sized by CoverSize), and the
+     game's WHOLE title beside it: no maxLines / ellipsize, so long titles wrap onto as many
+     lines as they need and rows can be different heights. The row is at least as tall as
+     the cover, and the cover is vertically centred against the title.
+     GameSelectorFragment tags these rows with R.id.cover_left, which tells AsyncLoaders
+     to put the cover on the left. (Done in code, not with a <tag> element here, because
+     <tag> in layouts needs Android 5+ and minSdk is 19.)
+     Compare game_selector_cell.xml (grid: cover on top, 3 title lines). -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tvGameInfo"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:drawablePadding="12dp"
+    android:gravity="center_vertical|start"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp"
+    android:textSize="16sp" />

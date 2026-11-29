@@ -76,7 +76,7 @@ public class ProjectSelectorFragment extends Fragment
     private final static String URL_DIALOG_TAG = "com.luxlunae.fabularium.PROJECT_URL_DIALOG_TAG";
     private final static String PROJECT_DIALOG_TAG = "com.luxlunae.fabularium.PROJECT_DIALOG_TAG";
 
-    // Cover size now comes from CoverSize (Settings → Game Behaviour → Cover size + cover-size.ini);
+    // Cover size now comes from CoverSize (Settings → App Appearance → Cover size + cover-size.ini);
     // the old fixed ICON_WIDTH / ICON_HEIGHT = 120 dp is "Large" there.
 
     @Nullable

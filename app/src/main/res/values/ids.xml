@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="cover_loaded" type="id" />
+    <!-- ← NEW: tag key. A TextView carrying this tag (set by GameSelectorFragment in List view) gets its
+         cover on the LEFT instead of on top. Read by AsyncLoaders.coverOnLeft(). -->
+    <item name="cover_left" type="id" />
 </resources>   
