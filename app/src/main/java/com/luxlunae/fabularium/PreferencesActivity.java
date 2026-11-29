@@ -19,6 +19,7 @@
  */
 package com.luxlunae.fabularium;
 
+import androidx.annotation.NonNull;   // ← NEW (font list helpers)
 import androidx.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -142,6 +143,7 @@ public class PreferencesActivity extends Activity {
         boolean eink = ThemePrefs.isEInk(this);   // was a local read with default TRUE (everywhere else: false)
         setTheme(eink ? R.style.Theme_Fabularium_EInk : R.style.Theme_Fabularium);
 
+        GuiFont.install(this);   // ← NEW: GUI font (if chosen) for Settings and its pop-ups. Before super.onCreate().
         super.onCreate(savedInstanceState);
 
         TypedValue tv = new TypedValue();
@@ -155,6 +157,13 @@ public class PreferencesActivity extends Activity {
         getFragmentManager().beginTransaction()
                 .replace(android.R.id.content, new SettingsFragment())
                 .commit();
+    }
+
+    // ← NEW: GUI font for anything Settings builds in code rather than inflates
+    @Override
+    protected void onResume() {
+        super.onResume();
+        GuiFont.attach(this);
     }
 
     public static ParcelableSharedPrefs getReadOnlyPrefs(Context c) {
@@ -261,6 +270,71 @@ public class PreferencesActivity extends Activity {
                 getActivity().recreate();
                 return true;
             });
+
+            // ← NEW: font drop-downs. Filled from FontLibrary each time Settings opens, so
+            //   fonts copied into the Fonts folder show up without restarting the app.
+            setUpFontList(FontLibrary.KEY_STORY, false, true);    // Typography → Story font: any full font
+            setUpFontList(FontLibrary.KEY_MONO, true, true);      // Typography → Fixed-width font: fixed-width only
+            setUpFontList(FontLibrary.KEY_GUI, false, false);     // App Appearance → GUI font: any full font
+            // Rebuild Settings with the new GUI font straight away (MainActivity follows via its stamp)
+            Preference.OnPreferenceChangeListener rebuild = (pref, newValue) -> {
+                if (pref instanceof ListPreference) {
+                    ((ListPreference) pref).setValue((String) newValue);   // save first, then recreate reads it
+                    updateFontSummary((ListPreference) pref, pref.getKey().equals(FontLibrary.KEY_GUI)
+                            ? null : getString(R.string.font_use_fab_ini));
+                }
+                getActivity().recreate();
+                return true;
+            };
+            findPreference(FontLibrary.KEY_GUI_ON).setOnPreferenceChangeListener(rebuild);
+            findPreference(FontLibrary.KEY_GUI).setOnPreferenceChangeListener(rebuild);
+        }
+
+        /**
+         * ← NEW: fills one font ListPreference with family names (never "Bold" etc.).
+         * @param monoOnly     list only fixed-width families
+         * @param fabIniChoice add "Use fab.ini fonts" at the top (value "") for the game fonts
+         */
+        private void setUpFontList(@NonNull String key, boolean monoOnly, boolean fabIniChoice) {
+            Preference p = findPreference(key);
+            if (!(p instanceof ListPreference)) {
+                return;
+            }
+            ListPreference lp = (ListPreference) p;
+            java.util.List<String> names = FontLibrary.names(getActivity(), monoOnly);
+            String fabIni = getString(R.string.font_use_fab_ini);
+            java.util.List<String> entries = new java.util.ArrayList<>();
+            java.util.List<String> values = new java.util.ArrayList<>();
+            if (fabIniChoice) {
+                entries.add(fabIni);
+                values.add(FontLibrary.USE_FAB_INI);
+            }
+            entries.addAll(names);
+            values.addAll(names);
+            lp.setEntries(entries.toArray(new CharSequence[0]));
+            lp.setEntryValues(values.toArray(new CharSequence[0]));
+            updateFontSummary(lp, fabIniChoice ? fabIni : null);
+            if (fabIniChoice) {
+                // Game fonts: just update the summary (no rebuild needed; read when a game starts)
+                lp.setOnPreferenceChangeListener((pref, newValue) -> {
+                    ((ListPreference) pref).setValue((String) newValue);
+                    updateFontSummary((ListPreference) pref, fabIni);
+                    return false;   // already saved by setValue()
+                });
+            }
+        }
+
+        /** ← NEW: summary = chosen family, or a note if it isn't in the Fonts folder (then fab.ini / device font is used). */
+        private void updateFontSummary(@NonNull ListPreference lp, @Nullable String fabIniLabel) {
+            String v = lp.getValue();
+            if (v == null || v.isEmpty()) {
+                lp.setSummary(fabIniLabel);
+            } else if (lp.findIndexOfValue(v) < 0) {
+                lp.setSummary(getString(R.string.font_not_found, v,
+                        fabIniLabel != null ? getString(R.string.font_fallback_fab_ini) : getString(R.string.font_fallback_device)));
+            } else {
+                lp.setSummary(v);
+            }
         }
 
         @Override
@@ -318,6 +392,15 @@ public class PreferencesActivity extends Activity {
             }
             if (preference instanceof ListPreference) {
                 ListPreference listPreference = (ListPreference) preference;
+                // ← NEW: font lists keep their own summary ("… not in Fonts folder" when the font is missing)
+                if (FontLibrary.KEY_STORY.equals(key) || FontLibrary.KEY_MONO.equals(key)) {
+                    updateFontSummary(listPreference, getString(R.string.font_use_fab_ini));
+                    return;
+                }
+                if (FontLibrary.KEY_GUI.equals(key)) {
+                    updateFontSummary(listPreference, null);
+                    return;
+                }
                 listPreference.setSummary(listPreference.getEntry());
                 return;
             }

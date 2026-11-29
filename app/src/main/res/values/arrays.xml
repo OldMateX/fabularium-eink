@@ -132,4 +132,9 @@
         <item>large</item>
     </string-array>
 
+    <!-- ← NEW: placeholder for the font ListPreferences in preferences.xml. The real
+         entries are filled in at runtime by PreferencesActivity.setUpFontList(). -->
+    <string-array name="fontPlaceholder">
+        <item>Linux Libertine</item>
+    </string-array>
 </resources>

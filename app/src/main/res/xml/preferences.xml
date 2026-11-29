@@ -48,6 +48,21 @@
             android:key="pref_list_view"
             android:summary="Show games in Play as a list, one per row: cover on the left, the whole title beside it."
             android:title="List view" />
+        <!-- ← NEW: GUI font. Off = the device font (as before). The list is filled in code
+             (PreferencesActivity.setUpFontList) with the built-in fonts plus every full font
+             in the Fonts folder; entries here are placeholders. See GuiFont.java. -->
+        <SwitchPreference
+            android:defaultValue="false"
+            android:key="pref_gui_font_enabled"
+            android:summary="Use a font of your choice for Fabularium's own screens, menus and pop-ups. Off = the device font."
+            android:title="Choose GUI font" />
+        <ListPreference
+            android:defaultValue="Linux Biolinum"
+            android:dependency="pref_gui_font_enabled"
+            android:entries="@array/fontPlaceholder"
+            android:entryValues="@array/fontPlaceholder"
+            android:key="pref_gui_font"
+            android:title="GUI font" />
     </PreferenceScreen>
     <!-- ← NEW sub-menu. Keys are unchanged, so existing on/off values carry over. -->
     <PreferenceScreen android:title="User Input">
@@ -71,6 +86,22 @@
             android:title="Swipe Travel" />
     </PreferenceScreen>
     <PreferenceScreen android:title="Typography">
+        <!-- ← NEW: game fonts. Lists are filled in code (PreferencesActivity.setUpFontList) from
+             FontLibrary: built-in fonts + full fonts in the Fonts folder, family names only.
+             "Use fab.ini fonts" = no override. Applied when a game starts (GLKModel).
+             Gargoyle Serif isn't built in: copy its 4 .ttf files into the Fonts folder. -->
+        <ListPreference
+            android:defaultValue="Gargoyle Serif"
+            android:entries="@array/fontPlaceholder"
+            android:entryValues="@array/fontPlaceholder"
+            android:key="pref_game_story_font"
+            android:title="Story font" />
+        <ListPreference
+            android:defaultValue=""
+            android:entries="@array/fontPlaceholder"
+            android:entryValues="@array/fontPlaceholder"
+            android:key="pref_game_mono_font"
+            android:title="Fixed-width font" />
         <PreferenceCategory android:title="Main Screen">
             <EditTextPreference
                 android:defaultValue="10"

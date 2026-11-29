@@ -109,7 +109,8 @@ public class MainActivity extends AppCompatActivity
     /** Everything that needs a rebuild of the main screen when it changes. */
     private String currentStamp() {
         return ThemePrefs.stamp(this) + "|" + CoverSize.stamp(this)
-                + "|" + GamePrefs.isListView(this);   // ← NEW: flipping List view redraws the Play tab on return from Settings
+                + "|" + GamePrefs.isListView(this)    // flipping List view redraws the Play tab on return from Settings
+                + "|" + GuiFont.stamp(this);          // ← NEW: so does changing the GUI font
     }
 
     @Override
@@ -132,6 +133,7 @@ public class MainActivity extends AppCompatActivity
             getWindow().setWindowAnimations(0);
         }
 
+        GuiFont.install(this);   // ← NEW: GUI font (if chosen). Must come before super.onCreate().
         super.onCreate(savedInstanceState);
         Intent intent = getIntent();
         setContentView(R.layout.main_layout);
@@ -179,6 +181,7 @@ public class MainActivity extends AppCompatActivity
     @Override
     public void onResume() {
         super.onResume();
+        GuiFont.attach(this);   // ← NEW: GUI font for text made in code (toolbar title, tabs)
         // Settings may have changed while we were in the back stack. Rebuild so every
         // toolbar, popup and dialog picks up the new theme, not just new windows.
         if (!currentStamp().equals(mThemeStamp)) {

@@ -38,6 +38,7 @@ import androidx.annotation.Nullable;
 import android.util.DisplayMetrics;
 import android.widget.Toast;
 
+import com.luxlunae.fabularium.FontLibrary;   // ← NEW: Story / Fixed-width font settings
 import com.luxlunae.fabularium.PreferencesActivity;
 import com.luxlunae.fabularium.PreferencesActivity.ParcelableSharedPrefs;
 import com.luxlunae.glk.GLKCharsetManager;
@@ -142,6 +143,12 @@ public class GLKModel extends AndroidViewModel {
     public float mGraphicsHeightMultiplier;
     public boolean mUsingHardwareKeyboard;
     public boolean mUseBuiltinKeyboard;
+    // ← NEW: Settings → Typography → Story font / Fixed-width font (family names; "" = use fab.ini).
+    //   Read in initialise(), applied in readConfigFile() for the global fab.ini. See FontLibrary.
+    @Nullable
+    private String mStoryFontPref;
+    @Nullable
+    private String mMonoFontPref;
     public boolean mKeyboardOff = false;
 
     @NonNull
@@ -561,6 +568,8 @@ public class GLKModel extends AndroidViewModel {
         }
 
         mUseBuiltinKeyboard = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_BUILTIN_KEYBOARD, true);
+        mStoryFontPref = sharedPref.getString(FontLibrary.KEY_STORY, FontLibrary.DEF_STORY);   // ← NEW
+        mMonoFontPref = sharedPref.getString(FontLibrary.KEY_MONO, FontLibrary.DEF_MONO);      // ← NEW
         mUsingHardwareKeyboard = res.getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS;
 
         // Get the locale
@@ -799,7 +808,7 @@ public class GLKModel extends AndroidViewModel {
         try {
             config = new File(GLKConstants.getDir(getApplicationContext(), null), "fab.ini");
             if (config.exists()) {
-                readConfigFile(getApplicationContext(), config, dm, res.getAssets());
+                readConfigFile(getApplicationContext(), config, dm, res.getAssets(), true);   // ← true: Settings fonts beat fab.ini
             }
         } catch (@NonNull IOException | SecurityException e) {
             GLKLogger.warn("Cannot access app directory. Check you have enabled read/write permissions. If you have overridden the default paths, also check Fabularium has read/write access to your specified paths.");
@@ -819,7 +828,7 @@ public class GLKModel extends AndroidViewModel {
                     });
             if (iniFiles != null && iniFiles.length > 0) {
                 readConfigFile(getApplicationContext(),
-                        new File(mGameDataPath, iniFiles[0]), dm, res.getAssets());
+                        new File(mGameDataPath, iniFiles[0]), dm, res.getAssets(), false);   // ← false: a game's own .ini can still set its fonts
             }
         }
 
@@ -983,7 +992,15 @@ public class GLKModel extends AndroidViewModel {
     }
 
     @SuppressWarnings("ConstantConditions")
-    private void readConfigFile(@NonNull Context c, @NonNull File config, @NonNull DisplayMetrics dm, @NonNull AssetManager assetMgr) {
+    /**
+     * @param applyFontPrefs ← NEW: true for the global fab.ini. The Story / Fixed-width fonts chosen
+     *                       in Settings are pre-loaded into the font table and re-applied after any
+     *                       font line, so they win over fab.ini's propfont / monofont / propr… lines.
+     *                       ("Use fab.ini" in Settings = nothing overridden, the old behaviour.)
+     *                       False for a game's own .ini, which keeps the final say for that game.
+     */
+    private void readConfigFile(@NonNull Context c, @NonNull File config, @NonNull DisplayMetrics dm, @NonNull AssetManager assetMgr,
+                                boolean applyFontPrefs) {
         // Read in the config file
         GLKLogger.debug("Reading config file at " + config.getAbsolutePath());
         try {
@@ -994,6 +1011,11 @@ public class GLKModel extends AndroidViewModel {
             String[] currentSelector;
             boolean applyCurrentSelector = true;
             HashMap<String, Typeface> fonts = new HashMap<>();
+            // ← NEW: Settings fonts ("propr".."propz", "monor".."monoz"); empty if not set / not installed
+            Map<String, Typeface> prefFonts = applyFontPrefs
+                    ? FontLibrary.gameOverrides(c, mStoryFontPref, mMonoFontPref)
+                    : new HashMap<String, Typeface>();
+            fonts.putAll(prefFonts);
             float propsize = mDefaultFontSizeTextBuf;
             float monosize = mDefaultFontSizeTextGrid;
             float tsize;
@@ -1110,6 +1132,7 @@ public class GLKModel extends AndroidViewModel {
                                             } catch (RuntimeException e) {
                                                 GLKLogger.error("    Could not set font '" + setting[1] + "': " + e.getMessage());
                                             }
+                                            fonts.putAll(prefFonts);   // ← NEW: Settings fonts win over this fab.ini line
                                         }
                                         break;
                                     case "tads-serif":
@@ -1159,6 +1182,7 @@ public class GLKModel extends AndroidViewModel {
                                             } catch (RuntimeException e) {
                                                 GLKLogger.error("    Could not set font '" + setting[1] + "': " + e.getMessage());
                                             }
+                                            fonts.putAll(prefFonts);   // ← NEW: Settings fonts win over this fab.ini line
                                         }
                                         break;
                                     case "graphics":

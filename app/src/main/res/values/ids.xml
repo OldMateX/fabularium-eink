@@ -4,4 +4,6 @@
     <!-- ← NEW: tag key. A TextView carrying this tag (set by GameSelectorFragment in List view) gets its
          cover on the LEFT instead of on top. Read by AsyncLoaders.coverOnLeft(). -->
     <item name="cover_left" type="id" />
+    <!-- ← NEW: tag key on a window's root view once GuiFont.attach() has hooked it (so it's hooked only once). -->
+    <item name="gui_font_hooked" type="id" />
 </resources>   
