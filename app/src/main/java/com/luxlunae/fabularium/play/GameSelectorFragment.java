@@ -64,6 +64,7 @@ import com.luxlunae.fabularium.R;
 import com.luxlunae.fabularium.UrlDialogFragment;
 import com.luxlunae.glk.GLKActivity;
 import com.luxlunae.glk.GLKConstants;
+import com.luxlunae.fabularium.CoverSize;
 import com.luxlunae.glk.GLKUtils;
 
 import java.io.File;
@@ -84,8 +85,8 @@ public class GameSelectorFragment extends Fragment
     private final static String URL_DIALOG_TAG = "com.luxlunae.fabularium.GAME_URL_DIALOG_TAG";
     private final static String IFICTION_DIALOG_TAG = "com.luxlunae.fabularium.IFICTION_DIALOG_TAG";
 
-    private final static int ICON_WIDTH = 120;      // in dp
-    private final static int ICON_HEIGHT = 120;     // in dp
+    // Cover size now comes from CoverSize (Settings → Game Behaviour → Cover size + cover-size.ini);
+    // the old fixed ICON_WIDTH / ICON_HEIGHT = 120 dp is "Large" there.
 
     /* Default server and arguments to download XML metadata, given IFID or TUID */
     /* If there is a cover image a link will be provided under tag <coverart> => <url> */
@@ -134,9 +135,8 @@ public class GameSelectorFragment extends Fragment
             // According to Android docs, onCreate is always called after onAttach, so a getActivity() call here shouldn't return NULL
             FabLogger.error("ANDROID ERROR: GameSelector: getActivity() returned NULL in onCreate! This should not happen! Expect failure.");
         }
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        mIconWidth = GLKUtils.dpToPx(ICON_WIDTH, dm);
-        mIconHeight = GLKUtils.dpToPx(ICON_HEIGHT, dm);
+        mIconWidth = CoverSize.px(requireContext());   // square: same for both
+        mIconHeight = mIconWidth;
         mDefaultIcon = GLKUtils.getBitmapFromResource(getResources(), R.drawable.default_game_icon, mIconWidth, mIconHeight);
     }
 
@@ -161,7 +161,8 @@ public class GameSelectorFragment extends Fragment
         TextView empty = fr.findViewById(android.R.id.empty);
         empty.setText(R.string.empty_game_list);
         empty.setContentDescription(getString(R.string.empty_game_list));
-        mGridView = fr.findViewById(R.id.gvGames); 
+        mGridView = fr.findViewById(R.id.gvGames);
+        mGridView.setColumnWidth(mIconWidth);   // columns follow the cover size (XML value is only the fallback)
         return fr;
     }
 
@@ -348,6 +349,9 @@ public class GameSelectorFragment extends Fragment
                                 File f = new File(path);
                                 f.delete();
                                 path = GLKConstants.getDir(act, null).concat("keyboards.ini");
+                                f = new File(path);
+                                f.delete();
+                                path = GLKConstants.getDir(act, null).concat(CoverSize.INI_NAME);   // also reset cover sizes
                                 f = new File(path);
                                 f.delete();
                                 ((MainActivity) act).copyCoreAssets();
@@ -806,7 +810,8 @@ public class GameSelectorFragment extends Fragment
                 IFictionRecord ifr = IFictionDbHelper.get(ifid, dbReader);
                 dbReader.close();
                 String filePath = (ifr != null) ? ifr.file_path : ifid;
-                AsyncLoaders.loadBitmap(filePath, ifid, textView, getContext(), mDefaultIcon, mIconWidth, mIconHeight);
+                // Argument order is (ifid, filePath): these were swapped, so the instant cache path never hit
+                AsyncLoaders.loadBitmap(ifid, filePath, textView, getContext(), mDefaultIcon, mIconWidth, mIconHeight);
             }
             return true;
         }

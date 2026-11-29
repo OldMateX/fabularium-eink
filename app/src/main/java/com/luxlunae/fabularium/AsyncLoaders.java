@@ -21,199 +21,297 @@ package com.luxlunae.fabularium;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.AsyncTask;
+import android.util.LruCache;
+import android.widget.TextView;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import android.util.LruCache;   
-import android.widget.TextView;
-import com.luxlunae.fabularium.play.IFictionDbHelper;  
-import com.luxlunae.fabularium.R;    
+
 import com.luxlunae.glk.GLKConstants;
 import com.luxlunae.glk.GLKUtils;
+
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 
 /**
- * The AsyncLoaders class is a utility class that provides a collection of asynchronous loaders other classes can
- * use when they have expensive work that they want performed on a background thread (e.g. loading bitmaps, downloading
- * data from the internet, loading files).
+ * Loads game cover images off the main thread and shows them as the TOP compound
+ * drawable of a TextView (the Play/Create grid cells and the About pop-up).
+ *
+ * Two modes:
+ *  - Grid:  square, exactly w x h pixels (size comes from CoverSize / cover-size.ini).
+ *  - Full:  the cover's real pixel size, shrunk only if wider than the TextView
+ *           (About pop-up), keeping its aspect ratio.
+ *
+ * Covers are looked up in gamedata/<game file name>/ as EinkCover.jpg, then cover.png.
+ * Decoded bitmaps are cached per file AND per size, so the grid and the About
+ * pop-up never share (and resize) each other's images.
  */
 public class AsyncLoaders {
-    private static final java.util.HashMap<String, android.graphics.drawable.BitmapDrawable> sCache = new java.util.HashMap<>();
 
-    // Asynchronous loading of cover images from the file system
-    // Adapted from sample code on developer.android.com
-    // Temporarily sets text view to display the default icon at its top
-    // until the asynchronous task has completed (and then that
-    // icon is overwritten with the loaded icon)
-	public static void loadBitmap(@NonNull String ifid, @NonNull String filePath, @NonNull TextView tv, @NonNull Context c, @NonNull Bitmap defaultIcon, int w, int h) {
-		if (cancelPotentialWork(ifid, tv)) {
-			// Check cache first — if hit, set directly (no flash on e-ink)
-			String folderName = new File(filePath).getName().toLowerCase();
-			try {
-				String gamedataPath = GLKConstants.getDir(c, GLKConstants.SUBDIR.GAMEDATA) + "/" + folderName + "/";
-				File einkCover = new File(gamedataPath + "EinkCover.jpg");
-				File cover = new File(gamedataPath + "cover.png");
-				File target = einkCover.exists() ? einkCover : cover;
-				if (target.exists()) {
-					BitmapDrawable cached = sCache.get(target.getAbsolutePath());
-					if (cached != null) {
-						tv.setCompoundDrawablesWithIntrinsicBounds(null, cached, null, null);
-						return;
-					}
-				}
-			} catch (IOException e) { /* fall through to async */ }
+    /** Cache key suffix meaning "full-size" (About pop-up). */
+    private static final String FULL = "full";
 
-			// Cache miss — use async with default icon placeholder
-			final BitmapWorkerTask task = new BitmapWorkerTask(c, tv, w, h);
-			final AsyncDrawable asyncDrawable =
-					new AsyncDrawable(c.getResources(), defaultIcon, task);
-			tv.setCompoundDrawablesWithIntrinsicBounds(null, asyncDrawable, null, null);
-			task.execute(ifid, filePath);
-		}
-	}   
+    /**
+     * Decoded covers keyed by "path@size". Measured in KB and capped at 1/8 of the
+     * app's memory; least-recently-used covers are dropped first.
+     */
+    private static final LruCache<String, Bitmap> sCache =
+            new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 1024 / 8)) {
+                @Override
+                protected int sizeOf(String key, Bitmap b) {
+                    return Math.max(1, b.getByteCount() / 1024);
+                }
+            };
 
-    public static void loadBitmap(@NonNull TextView tv, @NonNull Context c, @NonNull Bitmap icon, int w, int h) {
-        final BitmapWorkerTask task = new BitmapWorkerTask(c, tv, w, h);
-        final AsyncDrawable asyncDrawable =
-                new AsyncDrawable(c.getResources(), icon, task);
-        tv.setCompoundDrawablesWithIntrinsicBounds(null, asyncDrawable, null, null);
+    // ------------------------------------------------------------------
+    // Public entry points
+    // ------------------------------------------------------------------
+
+    /**
+     * Grid cell (Play tab): square cover, exactly w x h pixels.
+     * Shows defaultIcon until the cover has loaded (or forever, if the game has no cover).
+     *
+     * @param ifid     the game's IFID (used to avoid reloading the same game into a recycled cell)
+     * @param filePath path of the game file; its name picks the gamedata sub-folder
+     */
+    public static void loadBitmap(@NonNull String ifid, @NonNull String filePath, @NonNull TextView tv,
+                                  @NonNull Context c, @NonNull Bitmap defaultIcon, int w, int h) {
+        load(ifid, filePath, tv, c, defaultIcon, w, h, false);
     }
 
     /**
-     * Checks if another running task is already associated with the TextView. If so,
-     * it attempts to cancel the previous task by calling cancel(). In a small number of
-     * cases, the new task ifid matches the existing task and nothing further needs to happen.
+     * About pop-up: cover at its real size, or the width of the text area if that's smaller.
+     * Shows defaultIcon (at its own size) until the cover has loaded.
+     */
+    public static void loadFullCover(@NonNull String ifid, @NonNull String filePath, @NonNull TextView tv,
+                                     @NonNull Context c, @NonNull Bitmap defaultIcon) {
+        load(ifid, filePath, tv, c, defaultIcon, defaultIcon.getWidth(), defaultIcon.getHeight(), true);
+    }
+
+    /**
+     * Create tab: show a fixed icon (Inform / TADS) at exactly w x h pixels.
+     * Nothing is loaded from disk; any loader still attached to a recycled cell is cancelled.
+     */
+    public static void loadBitmap(@NonNull TextView tv, @NonNull Context c, @NonNull Bitmap icon, int w, int h) {
+        BitmapWorkerTask old = getBitmapWorkerTask(tv);
+        if (old != null) {
+            old.cancel(true);
+        }
+        BitmapDrawable d = new BitmapDrawable(c.getResources(), icon);
+        d.setBounds(0, 0, w, h);   // explicit bounds: intrinsic size depends on bitmap density and was unreliable
+        tv.setCompoundDrawables(null, d, null, null);
+    }
+
+    // ------------------------------------------------------------------
+    // Loading
+    // ------------------------------------------------------------------
+
+    private static void load(@NonNull String ifid, @NonNull String filePath, @NonNull TextView tv,
+                             @NonNull Context c, @NonNull Bitmap placeholder, int w, int h, boolean full) {
+        if (!cancelPotentialWork(ifid, tv)) {
+            return;   // this exact game is already loading into this view
+        }
+
+        // Cache hit: show immediately, no placeholder (avoids a double refresh on e-ink)
+        File cover = findCover(c, filePath);
+        if (cover != null) {
+            Bitmap cached = sCache.get(cacheKey(cover, w, full));
+            if (cached != null) {
+                show(tv, cached, w, h, full);
+                return;
+            }
+        }
+
+        // Cache miss (or no cover at all): placeholder now, real cover when decoded
+        BitmapWorkerTask task = new BitmapWorkerTask(c, tv, ifid, filePath, w, h, full);
+        AsyncDrawable ph = new AsyncDrawable(c.getResources(), placeholder, task);
+        ph.setBounds(0, 0, w, h);
+        tv.setCompoundDrawables(null, ph, null, null);
+        task.execute();
+    }
+
+    /** gamedata/<game file name, lower case>/EinkCover.jpg, else cover.png, else null. */
+    @Nullable
+    private static File findCover(@NonNull Context c, @NonNull String filePath) {
+        try {
+            String folder = new File(filePath).getName().toLowerCase();
+            String dir = GLKConstants.getDir(c, GLKConstants.SUBDIR.GAMEDATA) + "/" + folder + "/";
+            File eink = new File(dir + "EinkCover.jpg");
+            if (eink.exists()) {
+                return eink;
+            }
+            File png = new File(dir + "cover.png");
+            return png.exists() ? png : null;
+        } catch (IOException | SecurityException e) {
+            return null;
+        }
+    }
+
+    @NonNull
+    private static String cacheKey(@NonNull File cover, int size, boolean full) {
+        return cover.getAbsolutePath() + "@" + (full ? FULL : String.valueOf(size));
+    }
+
+    /**
+     * Decodes a cover for the About pop-up at (close to) full size. Only images more than
+     * twice as wide as the screen are subsampled, to keep memory sane; they'll be shrunk
+     * to fit anyway.
+     */
+    @Nullable
+    private static Bitmap decodeFull(@NonNull String path, int screenWidth) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, o);
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= screenWidth) {
+                sample *= 2;
+            }
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = sample;
+            return BitmapFactory.decodeFile(path, o);
+        } catch (OutOfMemoryError e) {
+            FabLogger.warn("AsyncLoaders: out of memory decoding " + path);
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Showing
+    // ------------------------------------------------------------------
+
+    /** Puts the bitmap on top of the TextView at the right size. A new Drawable per view, so bounds are never shared. */
+    private static void show(@NonNull final TextView tv, @NonNull final Bitmap b, final int w, final int h, final boolean full) {
+        BitmapDrawable d = new BitmapDrawable(tv.getResources(), b);
+        if (!full) {
+            d.setBounds(0, 0, w, h);   // grid: exact square from CoverSize
+        } else {
+            int avail = tv.getWidth() - tv.getPaddingLeft() - tv.getPaddingRight();
+            if (avail <= 0) {
+                // Pop-up not laid out yet: try again once it is
+                tv.post(() -> {
+                    if (tv.getWidth() > 0) {
+                        show(tv, b, w, h, true);
+                    }
+                });
+                return;
+            }
+            int dw = Math.min(b.getWidth(), avail);                // real size, or text width if smaller
+            int dh = Math.round(b.getHeight() * (dw / (float) b.getWidth()));   // keep aspect ratio
+            d.setBounds(0, 0, dw, dh);
+        }
+        tv.setCompoundDrawables(null, d, null, null);
+    }
+
+    // ------------------------------------------------------------------
+    // Task bookkeeping (adapted from developer.android.com "Processing bitmaps off the UI thread")
+    // ------------------------------------------------------------------
+
+    /**
+     * Cancels a different game's loader still attached to this (recycled) view.
      *
-     * @param ifid - the unique ID for this story
-     * @param tv   - the text view to associate the image with.
-     * @return true if no task associated with view, or an existing task has successfully been cancelled.
+     * @return false if this exact game is already loading here (nothing to do), true otherwise
      */
     private static boolean cancelPotentialWork(@NonNull String ifid, @NonNull TextView tv) {
-        final BitmapWorkerTask bitmapWorkerTask = getBitmapWorkerTask(tv);
-
-        if (bitmapWorkerTask != null) {
-            final String bitmapIFID = bitmapWorkerTask.ifid;
-            if (bitmapIFID == null || !bitmapIFID.equals(ifid)) {
-                // Cancel previous task
-                bitmapWorkerTask.cancel(true);
-            } else {
-                // The same work is already in progress
+        BitmapWorkerTask task = getBitmapWorkerTask(tv);
+        if (task != null) {
+            if (ifid.equals(task.ifid)) {
                 return false;
             }
+            task.cancel(true);
         }
         return true;
     }
 
-    /**
-     * Retrieve the task associated with a particular TextView.
-     *
-     * @param tv - text view to check.
-     * @return the task, or NULL if no task found.
-     */
+    /** The loader attached to the view's top drawable, if it's still a placeholder. */
     @Nullable
     private static BitmapWorkerTask getBitmapWorkerTask(@Nullable TextView tv) {
         if (tv != null) {
-            final Drawable drawable = tv.getCompoundDrawables()[1];  // get the top drawable
-            if (drawable instanceof AsyncDrawable) {
-                final AsyncDrawable asyncDrawable = (AsyncDrawable) drawable;
-                return asyncDrawable.getBitmapWorkerTask();
+            Drawable top = tv.getCompoundDrawables()[1];
+            if (top instanceof AsyncDrawable) {
+                return ((AsyncDrawable) top).getBitmapWorkerTask();
             }
         }
         return null;
     }
 
+    /** Placeholder drawable that remembers which loader will replace it. */
     private static class AsyncDrawable extends BitmapDrawable {
         @NonNull
-        private final WeakReference<BitmapWorkerTask> bitmapWorkerTaskReference;
+        private final WeakReference<BitmapWorkerTask> taskRef;
 
-        AsyncDrawable(@NonNull Resources res, @NonNull Bitmap bitmap,
-                      @NonNull BitmapWorkerTask bitmapWorkerTask) {
+        AsyncDrawable(@NonNull Resources res, @NonNull Bitmap bitmap, @NonNull BitmapWorkerTask task) {
             super(res, bitmap);
-            bitmapWorkerTaskReference =
-                    new WeakReference<>(bitmapWorkerTask);
+            taskRef = new WeakReference<>(task);
         }
 
         @Nullable
         BitmapWorkerTask getBitmapWorkerTask() {
-            return bitmapWorkerTaskReference.get();
+            return taskRef.get();
         }
     }
 
-    private static class BitmapWorkerTask extends AsyncTask<String, Void, BitmapDrawable> {
+    /** Finds, decodes and caches one cover in the background, then shows it if the view still wants it. */
+    private static class BitmapWorkerTask extends AsyncTask<Void, Void, Bitmap> {
         @NonNull
-        private final WeakReference<TextView> tvRef;
+        private final WeakReference<TextView> tvRef;   // weak: a scrolled-away cell can be freed
         @NonNull
-        private final WeakReference<Context> mContext;
+        private final Context appContext;              // application context: never leaks an activity
+        @NonNull
+        final String ifid;
+        @NonNull
+        private final String filePath;
         private final int width;
         private final int height;
-        private String ifid;
-        private String filePath;
+        private final boolean full;
+        private final int screenWidth;
 
-        BitmapWorkerTask(@NonNull Context c, @NonNull TextView tv, int w, int h) {
-            // Use a WeakReference to ensure the ImageView can be garbage collected
-            mContext = new WeakReference<>(c);
-            tvRef = new WeakReference<>(tv);
-            width = w;
-            height = h;
+        BitmapWorkerTask(@NonNull Context c, @NonNull TextView tv, @NonNull String ifid,
+                         @NonNull String filePath, int w, int h, boolean full) {
+            this.appContext = c.getApplicationContext();
+            this.tvRef = new WeakReference<>(tv);
+            this.ifid = ifid;
+            this.filePath = filePath;
+            this.width = w;
+            this.height = h;
+            this.full = full;
+            this.screenWidth = c.getResources().getDisplayMetrics().widthPixels;
         }
 
-// Decode image in background.
-@Nullable
-@Override
-protected BitmapDrawable doInBackground(String... params) {
-    filePath = params[0];
-    ifid = params[1];
-    Context c = mContext.get();
-    if (c != null) {
-        try {
-            String folderName = new File(filePath).getName().toLowerCase();
-            String gamedataPath = GLKConstants.getDir(c, GLKConstants.SUBDIR.GAMEDATA) + "/" + folderName + "/";
-            File einkCover = new File(gamedataPath + "EinkCover.jpg");
-            File cover = new File(gamedataPath + "cover.png");
-            File target = einkCover.exists() ? einkCover : cover;
-            if (target.exists()) {
-                String cacheKey = target.getAbsolutePath();
-                BitmapDrawable cached = sCache.get(cacheKey);
-                if (cached != null) {
-                    return cached;
-                }
-                BitmapDrawable drawable = new BitmapDrawable(c.getResources(), GLKUtils.getBitmapFromFile(target.getAbsolutePath(), width, height));
-                sCache.put(cacheKey, drawable);
-                return drawable;
-            }   
-        } catch (IOException | SecurityException e) {
-            FabLogger.error("AsyncLoader: Cannot access game data directory.");
-            return null;
-        }
-    }
-    return null;
-}      
-
-        // Once complete, see if TextView is still around and set bitmap.
+        @Nullable
         @Override
-        protected void onPostExecute(@Nullable BitmapDrawable bitmap) {
-            if (isCancelled()) {
-                bitmap = null;
+        protected Bitmap doInBackground(Void... unused) {
+            File cover = findCover(appContext, filePath);
+            if (cover == null) {
+                return null;   // no cover: the placeholder stays
             }
-
-            if (bitmap != null) {
-                final TextView tv = tvRef.get();
-                final BitmapWorkerTask bitmapWorkerTask = getBitmapWorkerTask(tv);
-                if (this == bitmapWorkerTask) {
-					// Scale cover art to 120dp square to match the widened grid columns
-                    // (original used intrinsic bounds, which rendered images too small)
-                    int size = (int)(tv.getResources().getDisplayMetrics().density * 120);
-                    bitmap.setBounds(0, 0, size, size);
-                    tv.setCompoundDrawables(null, bitmap, null, null);
+            String key = cacheKey(cover, width, full);
+            Bitmap b = sCache.get(key);
+            if (b == null) {
+                b = full ? decodeFull(cover.getAbsolutePath(), screenWidth)
+                         : GLKUtils.getBitmapFromFile(cover.getAbsolutePath(), width, height);
+                if (b != null) {
+                    sCache.put(key, b);
                 }
+            }
+            return b;
+        }
+
+        @Override
+        protected void onPostExecute(@Nullable Bitmap b) {
+            if (isCancelled() || b == null) {
+                return;
+            }
+            TextView tv = tvRef.get();
+            if (tv != null && getBitmapWorkerTask(tv) == this) {   // view not recycled for another game meanwhile
+                show(tv, b, width, height, full);
             }
         }
     }
-}   
+}

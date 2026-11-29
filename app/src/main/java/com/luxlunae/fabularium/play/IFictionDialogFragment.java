@@ -45,7 +45,6 @@ import com.luxlunae.glk.GLKUtils;
  * user long-presses a game in the PLAY tab.
  */
 public class IFictionDialogFragment extends DialogFragment {
-    private static final int PREVIEW_IMAGE_SIZE_DP = 250;
 
     @Nullable
     private IFictionRecord mIfr;
@@ -88,8 +87,8 @@ public class IFictionDialogFragment extends DialogFragment {
         Bundle b = getArguments();
         Bitmap default_image = b.getParcelable(MainActivity.DEFAULT_BITMAP);
         assert default_image != null;
-        int px = GLKUtils.dpToPx(PREVIEW_IMAGE_SIZE_DP, getResources().getDisplayMetrics());
-        AsyncLoaders.loadBitmap(mIfr.ifids[0], mIfr.file_path, tv, context, default_image, px, px);
+        // Cover at its real size, or the pop-up's text width if that's smaller (was a fixed square)
+        AsyncLoaders.loadFullCover(mIfr.ifids[0], mIfr.file_path, tv, context, default_image);
 
 
         builder.setView(dialogView);

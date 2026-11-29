@@ -55,6 +55,7 @@ import com.luxlunae.fabularium.R;
 import com.luxlunae.fabularium.TextEditorActivity;
 import com.luxlunae.fabularium.UrlDialogFragment;
 import com.luxlunae.glk.GLKConstants;
+import com.luxlunae.fabularium.CoverSize;
 import com.luxlunae.glk.GLKUtils;
 
 import java.io.File;
@@ -75,8 +76,8 @@ public class ProjectSelectorFragment extends Fragment
     private final static String URL_DIALOG_TAG = "com.luxlunae.fabularium.PROJECT_URL_DIALOG_TAG";
     private final static String PROJECT_DIALOG_TAG = "com.luxlunae.fabularium.PROJECT_DIALOG_TAG";
 
-    private final static int ICON_WIDTH = 120;      // in dp
-    private final static int ICON_HEIGHT = 120;     // in dp
+    // Cover size now comes from CoverSize (Settings → Game Behaviour → Cover size + cover-size.ini);
+    // the old fixed ICON_WIDTH / ICON_HEIGHT = 120 dp is "Large" there.
 
     @Nullable
     private ProjectDbHelper mDbHelper;
@@ -122,9 +123,8 @@ public class ProjectSelectorFragment extends Fragment
             // According to Android docs, onCreate is always called after onAttach, so a getActivity() call here shouldn't return NULL
             FabLogger.error("ANDROID ERROR: ProjectSelector: getActivity() returned NULL in onCreate! This should not happen! Expect failure.");
         }
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        mIconWidth = GLKUtils.dpToPx(ICON_WIDTH, dm);
-        mIconHeight = GLKUtils.dpToPx(ICON_HEIGHT, dm);
+        mIconWidth = CoverSize.px(requireContext());   // square: same for both
+        mIconHeight = mIconWidth;
         mInformIcon = GLKUtils.getBitmapFromResource(getResources(), R.mipmap.inform7, mIconWidth, mIconHeight);
         mTADSIcon = GLKUtils.getBitmapFromResource(getResources(), R.mipmap.qtads, mIconWidth, mIconHeight);
     }
@@ -148,6 +148,7 @@ public class ProjectSelectorFragment extends Fragment
                              @Nullable Bundle savedInstanceState) {
         FrameLayout fr = (FrameLayout) inflater.inflate(R.layout.game_selector, container, false);
         mGridView = fr.findViewById(R.id.gvGames);
+        mGridView.setColumnWidth(mIconWidth);   // columns follow the cover size (XML value is only the fallback)
         TextView empty = fr.findViewById(android.R.id.empty);
         empty.setText(R.string.empty_project_list);
         empty.setContentDescription(getString(R.string.empty_project_list));

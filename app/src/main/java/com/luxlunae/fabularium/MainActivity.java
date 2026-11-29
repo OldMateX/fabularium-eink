@@ -103,8 +103,13 @@ public class MainActivity extends AppCompatActivity
         return super.dispatchKeyEvent(event);
     }
 
-    // Dark/e-ink settings this activity was built with; compared in onResume()
+    // Dark/e-ink settings AND cover size this activity was built with; compared in onResume()
     private String mThemeStamp;
+
+    /** Everything that needs a rebuild of the main screen when it changes. */
+    private String currentStamp() {
+        return ThemePrefs.stamp(this) + "|" + CoverSize.stamp(this);
+    }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -116,7 +121,7 @@ public class MainActivity extends AppCompatActivity
         // Apply theme before super.onCreate()
         boolean dark = ThemePrefs.isDark(this);
         boolean eink = ThemePrefs.isEInk(this);
-        mThemeStamp = ThemePrefs.stamp(this);
+        mThemeStamp = currentStamp();
 
         AppCompatDelegate.setDefaultNightMode(
             dark ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO);
@@ -175,13 +180,13 @@ public class MainActivity extends AppCompatActivity
         super.onResume();
         // Settings may have changed while we were in the back stack. Rebuild so every
         // toolbar, popup and dialog picks up the new theme, not just new windows.
-        if (!ThemePrefs.stamp(this).equals(mThemeStamp)) {
+        if (!currentStamp().equals(mThemeStamp)) {
             int expected = ThemePrefs.isDark(this)
                     ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO;
             if (AppCompatDelegate.getDefaultNightMode() != expected) {
                 AppCompatDelegate.setDefaultNightMode(expected);   // recreates this activity itself
             } else {
-                recreate();   // e-ink changed: AppCompat won't recreate for that, so do it here
+                recreate();   // e-ink or cover size changed: AppCompat won't recreate for those, so do it here
             }
         }
     }
@@ -256,7 +261,9 @@ public class MainActivity extends AppCompatActivity
                     "/tads3/include", GLKConstants.getDir(this, GLKConstants.SUBDIR.INCLUDE_TADS3),
                     "/adrift/StandardLibrary.amf", GLKConstants.getDir(this, GLKConstants.SUBDIR.LIB_ADRIFT).concat("StandardLibrary.amf"),
                     "/fab.ini", GLKConstants.getDir(this, null).concat("fab.ini"),
-                    "/keyboards.ini", GLKConstants.getDir(this, null).concat("keyboards.ini")};
+                    "/keyboards.ini", GLKConstants.getDir(this, null).concat("keyboards.ini"),
+                    // Copied only if missing, so the user's edits are never overwritten
+                    "/" + CoverSize.INI_NAME, GLKConstants.getDir(this, null).concat(CoverSize.INI_NAME)};
 
             // (Re-)create and populate any missing asset directories
             AsyncProgressFragment f = new AsyncProgressFragment();

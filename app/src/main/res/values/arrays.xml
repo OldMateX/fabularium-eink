@@ -119,4 +119,17 @@
         <item>t3make</item>
     </string-array>
 
+    <!-- Settings → Game Behaviour → Cover size. Values are read by CoverSize.java;
+         the actual sizes come from cover-size.ini (built-in: 30 / 60 / 120 dp). -->
+    <string-array name="coverSizeNames">
+        <item>Small</item>
+        <item>Medium</item>
+        <item>Large</item>
+    </string-array>
+    <string-array name="coverSizeVals">
+        <item>small</item>
+        <item>medium</item>
+        <item>large</item>
+    </string-array>
+
 </resources>

@@ -40,6 +40,15 @@
             android:key="pref_volume_paging"
             android:summary="Volume down / up turns the page in games, game lists, settings and the About pop-up."
             android:title="Volume Key Scrolling" />
+        <!-- Cover size in the Play and Create grids. What each size means (in dp)
+             is set in cover-size.ini in the Fabularium folder; see CoverSize.java. -->
+        <ListPreference
+            android:defaultValue="large"
+            android:entries="@array/coverSizeNames"
+            android:entryValues="@array/coverSizeVals"
+            android:key="pref_cover_size"
+            android:summary="Size of game covers in Play and Create. Edit cover-size.ini to change what each size means."
+            android:title="Cover size" />
     </PreferenceScreen>   
     <PreferenceScreen android:title="Typography">
         <PreferenceCategory android:title="Main Screen">

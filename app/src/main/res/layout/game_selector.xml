@@ -21,6 +21,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- Play / Create grid. columnWidth is only a fallback: both fragments call
+         setColumnWidth() with the cover size from CoverSize (Settings + cover-size.ini). -->
     <GridView xmlns:android="http://schemas.android.com/apk/res/android"
         android:id="@+id/gvGames"
         android:layout_width="match_parent"
