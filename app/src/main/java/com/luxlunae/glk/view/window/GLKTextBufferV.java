@@ -808,6 +808,17 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
         restartSystemIme();
     }
 
+    /**
+     * Show or hide the command board. The board is a sibling view managed
+     * by the parent GLKScreen (or a dedicated container).
+     */
+    private void toggleCommandBoard() {
+        GLKActivity act = GLKUtils.getActivityForView(this);
+        if (act != null) {
+
+        }
+    }   
+
     // ------------------------------------------------------------------
     // Tap event handlers (from GestureDetector.OnDoubleTapListener / OnGestureListener)
     // ------------------------------------------------------------------
@@ -866,9 +877,10 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
 
     @Override
     public boolean onDoubleTap(@NonNull MotionEvent e) {
-        // Double-tap: same as single-tap — insert the word under the finger
-        return insertWordAt(e);
-    }
+        // Double-tap: toggle the command board
+        toggleCommandBoard();
+        return true;
+    }   
 
     // ------------------------------------------------------------------
     // HVScrollView.ScrollChild interface

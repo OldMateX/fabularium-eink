@@ -1,33 +1,70 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <!--
-    E-ink theme (day mode): pure white/black.
+    E-ink theme (DAY mode): white background, black text.
     Inherits all animation/ripple/elevation kills from Base.
+    Dialogs: white bg, black text, black border (via eink_dialog_background.xml).
 -->
 <resources>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         MAIN EINK THEME (DAY)
+         White background, black text.
+         Popups/dialogs get their borders from the drawables;
+         text colour flows from textColorPrimary below.
+         ═══════════════════════════════════════════════════════════ -->
     <style name="Theme.Fabularium.EInk" parent="Theme.Fabularium.EInk.Base">
 
-        <!-- Day colours -->
+        <!-- Window: white -->
         <item name="colorBackgroundFloating">#FFFFFF</item>
-        <item name="colorOnSurface">#000000</item>
-        <item name="colorOnBackground">#000000</item>
-        <item name="colorOnSurfaceVariant">#333333</item>
+
+        <!-- Text: black -->
         <item name="android:textColorPrimary">#000000</item>
         <item name="android:textColorSecondary">#333333</item>
 
-        <!-- Dialogs -->
+        <!-- Surface colours: white (used by Material3 components) -->
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorSurfaceContainer">#FFFFFF</item>
+        <item name="colorSurfaceContainerLow">#FFFFFF</item>
+        <item name="colorSurfaceContainerHigh">#FFFFFF</item>
+
+        <!-- Text ON surfaces: black -->
+        <item name="colorOnSurface">#000000</item>
+        <item name="colorOnBackground">#000000</item>
+        <item name="colorOnSurfaceVariant">#333333</item>
+
+        <!-- Primary: black (buttons, FAB) -->
+        <item name="colorPrimary">#000000</item>
+        <!-- Text/icons ON primary: white -->
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <!-- Accent: black -->
+        <item name="colorAccent">#000000</item>
+
+        <!-- Popups: use the eink drawable (white fill + black border) -->
+        <item name="android:popupBackground">@drawable/eink_popup_background</item>
+
+        <!-- Dialogs: point to the eink dialog style below -->
         <item name="alertDialogTheme">@style/Theme.Fabularium.EInk.Dialog</item>
         <item name="android:alertDialogTheme">@style/Theme.Fabularium.EInk.Dialog</item>
     </style>
 
+    <!-- Translucent variant for GLKActivity (game screen) -->
     <style name="Theme.Fabularium.EInk.Translucent" parent="Theme.Fabularium.EInk">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
 
+    <!-- ═══════════════════════════════════════════════════════════
+         DIALOG (DAY): white bg, black text, black border.
+         The border comes from eink_dialog_background.xml (day version).
+         Text colour inherits from textColorPrimary (black).
+         ═══════════════════════════════════════════════════════════ -->
     <style name="Theme.Fabularium.EInk.Dialog" parent="Theme.Fabularium.Dialog">
         <item name="android:windowAnimationStyle">@style/NoAnim</item>
+        <!-- ← white fill + black border (day drawable) -->
+        <item name="android:windowBackground">@drawable/eink_dialog_background</item>
         <item name="android:background">#FFFFFF</item>
-        <item name="android:windowBackground">#FFFFFF</item>
+
+        <!-- Surface: white, text: black -->
         <item name="colorSurface">#FFFFFF</item>
         <item name="colorSurfaceContainer">#FFFFFF</item>
         <item name="colorSurfaceContainerLow">#FFFFFF</item>
@@ -35,5 +72,10 @@
         <item name="colorOnSurface">#000000</item>
         <item name="colorOnBackground">#000000</item>
         <item name="colorOnSurfaceVariant">#333333</item>
+
+        <!-- Button text: black (used by AppCompat dialog buttons) -->
+        <item name="colorPrimary">#000000</item>
+        <item name="colorAccent">#000000</item>
     </style>
+
 </resources>   

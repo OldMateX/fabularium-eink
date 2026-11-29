@@ -1,4 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?><!--
+<?xml version="1.0" encoding="utf-8"?>
+<!--
   ~ Copyright (C) 2017 Tim Cadogan-Cowper.
   ~
   ~ This file is part of Fabularium.
@@ -17,9 +18,9 @@
   ~ along with Fabularium; if not, write to the Free Software
   ~ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
   -->
-<!-- Dialog window: white panel with a solid black border instead of an
-     elevation shadow (shadows are almost invisible on e-ink). Insets match
-     AppCompat's abc_dialog_material_background. -->
+
+<!-- Dialog background (DAY): white fill, 4dp black border, no rounded corners.
+     16dp inset matches AppCompat's default dialog margins. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:insetBottom="16dp"
     android:insetLeft="16dp"
@@ -27,9 +28,7 @@
     android:insetTop="16dp">
     <shape android:shape="rectangle">
         <solid android:color="#FFFFFF" />
-        <stroke
-            android:width="2dp"
-            android:color="#000000" />   
-        <corners android:radius="2dp" />
+        <stroke android:width="4dp" android:color="#000000" />
+        <corners android:radius="0dp" />
     </shape>
-</inset>
+</inset>   

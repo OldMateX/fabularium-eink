@@ -42,7 +42,9 @@
         <item name="selectableItemBackground">@null</item>
         <item name="android:selectableItemBackgroundBorderless">@null</item>
         <item name="tabStyle">@style/Widget.Fabularium.TabLayout</item>
-        <item name="popupMenuStyle">@style/Widget.Fabularium.PopupMenu</item>
+
+        <item name="android:popupBackground">@drawable/eink_popup_background</item>
+        <item name="popupMenuStyle">@style/Widget.Fabularium.PopupMenu</item>   
         <item name="actionOverflowMenuStyle">@style/Widget.Fabularium.PopupMenu.Overflow</item>
         <item name="android:contextPopupMenuStyle">@style/Widget.Fabularium.ListPopupWindow</item>
         <item name="android:popupTheme">@style/ThemeOverlay.Fabularium.Popup</item>

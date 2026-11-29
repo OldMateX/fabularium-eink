@@ -38,7 +38,7 @@ import androidx.loader.app.LoaderManager;
 import androidx.loader.content.CursorLoader;
 import androidx.loader.content.Loader;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.widget.PopupMenu;  // was: import androidx.appcompat.widget.PopupMenu;   
 import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -569,10 +569,13 @@ public class GameSelectorFragment extends Fragment
         Context c = getContext();
         if (c != null) {
             mSelPosition = position;
-            PopupMenu popup = new PopupMenu(c, view, 0, R.style.ThemeOverlay_Fabularium_Popup, 0);   
-            popup.setOnMenuItemClickListener(this);
+            PopupMenu popup = new PopupMenu(c, view, 0, R.style.ThemeOverlay_Fabularium_Popup, 0);
+
+            popup.setOnMenuItemClickListener(this);   
             popup.inflate(R.menu.gamesel_context);
             popup.show();
+   
+
         }
         return true;
     }

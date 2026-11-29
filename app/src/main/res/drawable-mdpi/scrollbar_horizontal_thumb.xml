@@ -22,6 +22,6 @@
         android:angle="0"
         android:endColor="#000000"
         android:startColor="#000000" />
-    <corners android:radius="2dp" />
+    <corners android:radius="0dp" />
     <size android:height="4dp" />
 </shape>

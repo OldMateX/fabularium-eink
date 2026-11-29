@@ -19,57 +19,100 @@
   -->
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-        <!-- Overflow menu (three dots in toolbar): white/black panel, no shadow, no animation -->
-    <style name="Widget.Fabularium.PopupMenu" parent="Widget.AppCompat.Light.PopupMenu">
-        <item name="android:background">?android:attr/colorBackground</item>
-        <item name="android:popupBackground">@drawable/eink_popup_background</item>
-        <item name="android:popupElevation" tools:targetApi="lollipop">0dp</item>
-        <item name="android:popupAnimationStyle">@style/NoAnim</item>
-        <item name="android:textColorPrimary">#000000</item>
-    </style>   
+    <!-- ═══════════════════════════════════════════════════════════
+         POPUP MENUS
+         Background: eink_popup_background (white+black border in day,
+         black+white border in night — via drawable-night/)
+         Text: inherits from active theme (black day, white night)
+         ═══════════════════════════════════════════════════════════ -->
 
-    <!-- Same but for the overflow menu specifically (the three-dot button) -->
-    <style name="Widget.Fabularium.PopupMenu.Overflow" parent="Widget.AppCompat.Light.PopupMenu.Overflow">
-        <item name="android:background">?android:attr/colorBackground</item>
+    <!-- Long-press context menu on game items -->
+    <style name="Widget.Fabularium.PopupMenu" parent="Widget.AppCompat.Light.PopupMenu">
         <item name="android:popupBackground">@drawable/eink_popup_background</item>
         <item name="android:popupElevation" tools:targetApi="lollipop">0dp</item>
         <item name="android:popupAnimationStyle">@style/NoAnim</item>
-        <item name="android:textColorPrimary">#000000</item>
+        <!-- ← inherits text colour from theme: black in day, white in night -->
+        <item name="android:textColorPrimary">?android:attr/textColorPrimary</item>
+    </style>
+
+    <!-- Three-dot overflow button in toolbar -->
+    <style name="Widget.Fabularium.PopupMenu.Overflow" parent="Widget.AppCompat.Light.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/eink_popup_background</item>
+        <item name="android:popupElevation" tools:targetApi="lollipop">0dp</item>
+        <item name="android:popupAnimationStyle">@style/NoAnim</item>
+        <!-- ← inherits text colour from theme -->
+        <item name="android:textColorPrimary">?android:attr/textColorPrimary</item>
     </style>
 
     <!-- Context menu (long-press on a game: "About, Get Metadata, Remove") -->
     <style name="Widget.Fabularium.ListPopupWindow" parent="Widget.AppCompat.Light.ListPopupWindow">
-        <item name="android:background">?android:attr/colorBackground</item>
         <item name="android:popupBackground">@drawable/eink_popup_background</item>
         <item name="android:popupElevation" tools:targetApi="lollipop">0dp</item>
         <item name="android:popupAnimationStyle">@style/NoAnim</item>
-        <item name="android:textColorPrimary">#000000</item>
-    </style>   
+        <!-- ← inherits text colour from theme -->
+        <item name="android:textColorPrimary">?android:attr/textColorPrimary</item>
+    </style>
 
+    <!-- ═══════════════════════════════════════════════════════════
+         DIALOGS
+         Background: eink_dialog_background (white+black border in day,
+         black+white border in night — via drawable-night/)
+         Text: inherits from active theme
+         Buttons: outlined, no rounded corners, 2dp inset
+         ═══════════════════════════════════════════════════════════ -->
+
+    <!-- ═══════════════════════════════════════════════════════════
+         DIALOG THEME (base / day mode)
+         Black text on white background.
+         The night theme (values-night/themes_eink.xml) overrides
+         colorPrimary and colorAccent to #FFFFFF for white text.
+         DO NOT use ?android:attr/textColorPrimary here — it creates
+         a circular reference that crashes at inflate time.
+         ═══════════════════════════════════════════════════════════ -->
     <style name="Theme.Fabularium.Dialog" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <!-- ← button text colour: black in day, overridden to white by night theme -->
         <item name="colorAccent">#000000</item>
+        <!-- ← dialog body text: black in day, overridden to white by night theme -->
         <item name="android:textColorPrimary">#000000</item>
+        <!-- ← used by AppCompat for widget tinting: black in day, white in night -->
         <item name="colorPrimary">#000000</item>
+        <!-- ← no open/close animation -->
         <item name="android:windowAnimationStyle">@null</item>
+        <!-- ← day: white fill + black border / night: black fill + white border (via drawable-night/) -->
         <item name="android:windowBackground">@drawable/eink_dialog_background</item>
+        <!-- ← kill elevation shadow (invisible on e-ink anyway) -->
         <item name="android:windowElevation" tools:targetApi="lollipop">0dp</item>
+        <!-- ← don't dim the background behind the dialog -->
         <item name="android:backgroundDimEnabled">false</item>
-        <!-- Forces black buttons with white text in all dialogs -->
+        <!-- ← use our custom button style -->
         <item name="buttonBarButtonStyle">@style/Fabularium.Dialog.Button</item>
-    </style>   
+    </style>
 
-    <!-- Dialog buttons: white bg, black text, outlined, inset for spacing -->
+    <!-- ═══════════════════════════════════════════════════════════
+         DIALOG BUTTONS: outlined, square corners, 2dp inset.
+         Border/fill come from dialog_button_outline.xml
+         (day: white fill + black border / night: black fill + white border).
+         Text colour is black here; the night theme's colorPrimary/colorAccent
+         override handles white button text in dark mode.
+         ═══════════════════════════════════════════════════════════ -->
     <style name="Fabularium.Dialog.Button" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <!-- ← 4dp border, 0dp radius, 2dp inset (see drawable) -->
         <item name="android:background">@drawable/dialog_button_outline</item>
+        <!-- ← button text: black in day; night theme overrides via colorPrimary -->
         <item name="android:textColor">#000000</item>
+        <!-- ← don't let AppCompat tint the background drawable -->
         <item name="android:backgroundTint">@null</item>
         <item name="backgroundTint">@null</item>
     </style>   
 
+    <!-- ═══════════════════════════════════════════════════════════
+         MISC
+         ═══════════════════════════════════════════════════════════ -->
+
     <!-- Kills the staggered slide-in of individual popup items -->
     <style name="EInkPopupList">
         <item name="android:layoutAnimation">@null</item>
-    </style>   
+    </style>
 
     <!-- Toolbar overlay: light icons on dark toolbar (light mode) -->
     <style name="ThemeOverlay.Fabularium.Toolbar" parent="ThemeOverlay.AppCompat.Dark.ActionBar">
@@ -79,9 +122,7 @@
         <item name="tabRippleColor">@null</item>
     </style>
 
-    <!-- Translucent variant for GLKActivity (game screen).
-         Inherits everything from Theme.Fabularium; only overrides
-         window properties for the transparent overlay. -->
+    <!-- Translucent variant for GLKActivity (game screen) -->
     <style name="Theme.Fabularium.Translucent" parent="Theme.Fabularium">
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowBackground">@android:color/transparent</item>
@@ -98,103 +139,59 @@
         <item name="android:scrollbarThumbVertical">@drawable/scrollbar_vertical_thumb</item>
     </style>
 
+    <!-- ═══════════════════════════════════════════════════════════
+         KEYBOARD DECLARE-STYLESABLES (unchanged)
+         ═══════════════════════════════════════════════════════════ -->
+
     <declare-styleable name="GLKKeyboardView">
-        <!-- Default KeyboardView style. -->
         <attr name="keyboardViewStyle" format="reference" />
-
-        <!-- Image for the key. This image needs to be a StateListDrawable, with the following
-             possible states: normal, pressed, checkable, checkable+pressed, checkable+checked,
-             checkable+checked+pressed. -->
         <attr name="keyBackground" format="reference" />
-
-        <!-- Size of the text for character keys. -->
         <attr name="keyTextSize" format="dimension" />
-
-        <!-- Size of the text for custom keys with some text or no icon. -->
         <attr name="labelTextSize" format="dimension" />
-
-        <!-- Color to use for the label in a key. -->
         <attr name="keyTextColor" format="color" />
-
-        <!-- Layout resource for key press feedback.-->
         <attr name="keyPreviewLayout" format="reference" />
-
-        <!-- Vertical offset for the key press feedback, for bias correction. -->
         <attr name="keyPreviewOffset" format="dimension" />
-
-        <!-- Height of the key press feedback popup. -->
         <attr name="keyPreviewHeight" format="dimension" />
-
-        <!-- Amount to offset the touch Y coordinate by, for bias correction. -->
         <attr name="verticalCorrection" format="dimension" />
-
-        <!-- Layout resource for popup keyboards. -->
         <attr name="popupLayout" format="reference" />
-
         <attr name="shadowColor" />
         <attr name="shadowRadius" />
     </declare-styleable>
 
     <declare-styleable name="GLKKeyboardViewPreviewState">
-        <!-- State for {@link android.inputmethodservice.KeyboardView KeyboardView}
-                key preview background. -->
         <attr name="state_long_pressable" format="boolean" />
     </declare-styleable>
 
     <declare-styleable name="GLKKeyboard">
-        <!-- Default width of a key, in pixels or percentage of display width. -->
         <attr name="keyWidth" format="dimension|fraction" />
-        <!-- Default height of a key, in pixels or percentage of display width. -->
         <attr name="keyHeight" format="dimension|fraction" />
-        <!-- Default horizontal gap between keys. -->
         <attr name="horizontalGap" format="dimension|fraction" />
-        <!-- Default vertical gap between rows of keys. -->
         <attr name="verticalGap" format="dimension|fraction" />
     </declare-styleable>
 
     <declare-styleable name="GLKKeyboard_Row">
-        <!-- Row edge flags. -->
         <attr name="rowEdgeFlags">
-            <!-- Row is anchored to the top of the keyboard. -->
             <flag name="top" value="4" />
-            <!-- Row is anchored to the bottom of the keyboard. -->
             <flag name="bottom" value="8" />
         </attr>
-        <!-- Mode of the keyboard. If the mode doesn't match the
-             requested keyboard mode, the row will be skipped. -->
         <attr name="keyboardMode" format="reference" />
     </declare-styleable>
 
     <declare-styleable name="GLKKeyboard_Key">
-        <!-- The unicode value or comma-separated values that this key outputs. -->
         <attr name="codes" format="integer|string" />
-        <!-- The XML keyboard layout of any popup keyboard. -->
         <attr name="popupKeyboard" format="reference" />
-        <!-- The characters to display in the popup keyboard. -->
         <attr name="popupCharacters" format="string" />
-        <!-- Key edge flags. -->
         <attr name="keyEdgeFlags">
-            <!-- Key is anchored to the left of the keyboard. -->
             <flag name="left" value="4" />
-            <!-- Key is anchored to the right of the keyboard. -->
             <flag name="right" value="8" />
         </attr>
-        <!-- Whether this is a modifier key such as Alt or Shift. -->
         <attr name="isModifier" format="boolean" />
-        <!-- Whether this is a toggle key. -->
         <attr name="isSticky" format="boolean" />
-        <!-- Whether long-pressing on the key will make it repeat. -->
         <attr name="isRepeatable" format="boolean" />
-        <!-- The icon to show in the popup preview. -->
         <attr name="iconPreview" format="reference" />
-        <!-- The string of characters to output when the key is pressed. -->
         <attr name="keyOutputText" format="string" />
-        <!-- The label to display on the key. -->
         <attr name="keyLabel" format="string" />
-        <!-- The icon to display on the key instead of the label. -->
         <attr name="keyIcon" format="reference" />
-        <!-- Mode of the keyboard. If the mode doesn't match the
-             requested keyboard mode, the key will be skipped. -->
         <attr name="keyboardMode" />
     </declare-styleable>
 

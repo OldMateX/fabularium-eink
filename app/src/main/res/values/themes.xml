@@ -31,12 +31,13 @@
         <item name="colorAccent">#000000</item>
     </style>
 
-    <!-- Popup/dropdown overlay: black text on white -->
+    <!-- Popup/dropdown overlay: black text on white with black outline-->
     <style name="ThemeOverlay.Fabularium.Popup" parent="ThemeOverlay.AppCompat.Light">
         <item name="android:colorBackground">#FFFFFF</item>
         <item name="android:textColorPrimary">#000000</item>
         <item name="android:textColorSecondary">#333333</item>
         <item name="android:popupBackground">@drawable/eink_popup_background</item>
-    </style>
+        <item name="popupMenuStyle">@style/Widget.Fabularium.PopupMenu</item>  <!-- ✅ added -->
+    </style>   
 
 </resources>   
