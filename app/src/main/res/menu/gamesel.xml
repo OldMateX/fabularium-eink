@@ -59,30 +59,34 @@
         android:id="@+id/action_help"
         android:title="@string/menu_help"
         app:showAsAction="never" />
-	
-    <!-- Download and overwrite metadata for all games in the library -->
-    <item
-        android:id="@+id/action_updateAllMetadata"
-        android:title="Update All Metadata"
-        app:showAsAction="never" />
-		
-    <!-- Download and overwrite text metadata only (skips the covers) -->
-    <item
-        android:id="@+id/action_updateTextOnly"
-        android:title="Update All Text Metadata"
-        app:showAsAction="never" />   
-		
-    <!-- Only download metadata for games that don't have a description -->
-    <item
-        android:id="@+id/action_downloadMissingMetadata"
-        android:title="Download Missing Metadata"
-        app:showAsAction="never" />
 
-    <!-- Make cover-eink.png (14-shade dithered greyscale) for every game's cover.
-         Up-to-date ones are skipped. Shown in e-ink mode. See EinkCover.java. -->
+    <!-- ← NEW: "Metadata" submenu. The metadata/cover actions used to be four separate
+         overflow items, which cluttered the menu. They're grouped here instead.
+         Item ids are unchanged, so GameSelectorFragment.onOptionsItemSelected still
+         handles them. Tapping "Metadata" itself just opens the submenu. -->
     <item
-        android:id="@+id/action_createEinkCovers"
-        android:title="Create E-ink Covers"
-        app:showAsAction="never" />
+        android:id="@+id/action_metadataMenu"
+        android:title="Metadata"
+        app:showAsAction="never">
+        <menu>
+            <!-- Download and overwrite metadata for all games in the library -->
+            <item
+                android:id="@+id/action_updateAllMetadata"
+                android:title="Update All Metadata" />
+
+            <!-- ← REMOVED "Update All Text Metadata" (action_updateTextOnly): not needed. -->
+
+            <!-- Only download metadata for games that don't have a description -->
+            <item
+                android:id="@+id/action_downloadMissingMetadata"
+                android:title="Update Missing Metadata" />   <!-- ← was "Download Missing Metadata" -->
+
+            <!-- Make cover-eink.png (14-shade dithered greyscale) for every game's cover.
+                 Up-to-date ones are skipped. Shown in e-ink mode. See EinkCover.java. -->
+            <item
+                android:id="@+id/action_createEinkCovers"
+                android:title="Create E-ink Covers" />
+        </menu>
+    </item>
 
 </menu>

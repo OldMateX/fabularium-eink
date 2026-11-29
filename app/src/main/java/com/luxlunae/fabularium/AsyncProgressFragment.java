@@ -20,7 +20,6 @@
 
 package com.luxlunae.fabularium;
 
-import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.res.AssetManager;
 import android.content.res.Resources;
@@ -28,6 +27,7 @@ import android.os.AsyncTask;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;   // ← replaces android.app.ProgressDialog (see showProgressDialog)
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
@@ -59,7 +59,7 @@ import static java.net.HttpURLConnection.HTTP_SEE_OTHER;
 // Thanks https://androidresearch.wordpress.com/2013/05/10/dealing-with-asynctask-and-screen-orientation/
 public class AsyncProgressFragment extends Fragment {
 
-    private ProgressDialog mProgressDialog;
+    private AlertDialog mProgressDialog;   // ← was ProgressDialog: framework dialog that ignored our e-ink dialog theme (shadow, spinner)
     private String mProgressMessage;
     private boolean mIsTaskRunning = false;
     private AsyncTask mTask;
@@ -179,18 +179,37 @@ public class AsyncProgressFragment extends Fragment {
         if (mIsTaskRunning) {
             FragmentActivity act = getActivity();
             if (act != null) {
-                mProgressDialog = ProgressDialog.show(act,
-                        getString(R.string.progress_spinner_title), mProgressMessage);
+                mProgressDialog = showProgressDialog(act);   // ← was ProgressDialog.show(...)
             }
         }
+    }
+
+    /**
+     * Shows the "Please wait" pop-up as an AppCompat AlertDialog, so it picks up
+     * alertDialogTheme like every other dialog: plain black/white, 2dp border,
+     * no shadow, no dim, no animation (Theme.Fabularium.Dialog / .EInk.Dialog).
+     * The old android.app.ProgressDialog was a framework dialog with a spinning
+     * wheel and its own Material styling, so it looked different and the
+     * spinner kept the e-ink screen refreshing.
+     * No buttons and not cancellable, same as before: it closes when the task ends.
+     */
+    @NonNull
+    private AlertDialog showProgressDialog(@NonNull FragmentActivity act) {
+        AlertDialog d = new AlertDialog.Builder(act)
+                .setTitle(R.string.progress_spinner_title)
+                .setMessage(mProgressMessage != null ? mProgressMessage : "")   // ← must be non-null here or setMessage() later has no view to update
+                .setCancelable(false)
+                .create();
+        d.setCanceledOnTouchOutside(false);
+        d.show();
+        return d;
     }
 
     public void onTaskStarted() {
         mIsTaskRunning = true;
         FragmentActivity act = getActivity();
         if (act != null) {
-            mProgressDialog = ProgressDialog.show(act,
-                    getString(R.string.progress_spinner_title), mProgressMessage);
+            mProgressDialog = showProgressDialog(act);   // ← was ProgressDialog.show(...)
         }
     }
 

@@ -98,6 +98,9 @@
     <style name="Fabularium.Dialog.Button" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
         <!-- ← 4dp border, 0dp radius, 2dp inset (see drawable) -->
         <item name="android:background">@drawable/dialog_button_outline</item>
+        <!-- ← NEW: was 48dp (inherited). +8dp to hold the outline drawable's larger bottom inset,
+               so the visible box keeps its size but sits 8dp higher above the dialog's bottom edge. -->
+        <item name="android:minHeight">56dp</item>
         <!-- ← was #000000 hardcoded (beats colorPrimary/colorAccent, so night buttons were black on black).
                eink_ink is #000000 in values/colors.xml and #FFFFFF in values-night/colors.xml. -->
         <item name="android:textColor">@color/eink_ink</item>

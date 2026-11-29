@@ -494,35 +494,8 @@ public class GameSelectorFragment extends Fragment
                 return true;
             }     
 			
-			            case R.id.action_updateTextOnly: {
-                // Re-download text metadata only (no covers) for all games
-                SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(act);
-                String metadataUrl = sharedPref.getString(PreferencesActivity.KEY_PREF_SERVER_URL, METADATA_DEF_SERVER_IFID);
-                if (metadataUrl.equals("")) {
-                    Toast.makeText(act, "Metadata server url in settings is blank.", Toast.LENGTH_LONG).show();
-                    return true;
-                }
-                SQLiteDatabase dbReader = mDbHelper.getReadableDatabase();
-                Cursor allCursor = dbReader.query(IFictionDbHelper.IFictionEntry.TABLE_NAME,
-                        new String[]{IFictionDbHelper.IFictionEntry.COLUMN_NAME_ENTRY_ID},
-                        null, null, null, null, null);
-                int count = allCursor.getCount();
-                IFictionRecord[] allRecords = new IFictionRecord[count];
-                for (int i = 0; i < count; i++) {
-                    allCursor.moveToPosition(i);
-                    allRecords[i] = IFictionDbHelper.get(allCursor.getString(0), dbReader);
-                }
-                allCursor.close();
-                dbReader.close();
-                if (count == 0) {
-                    Toast.makeText(act, "No games in the library.", Toast.LENGTH_SHORT).show();
-                    return true;
-                }
-                AsyncProgressFragment f = new AsyncProgressFragment();
-                act.getSupportFragmentManager().beginTransaction().add(f, "frag_text_only").commit();
-                f.downloadTextOnlyMetadata(act.getResources(), this, act, metadataUrl, allRecords);
-                return true;
-            }   
+            // ← removed case R.id.action_updateTextOnly ("Update All Text Metadata"): menu item dropped.
+            //   AsyncProgressFragment.downloadTextOnlyMetadata() is left in place, unused, in case you want it back.
 
             default:
                 // If we got here, the user's action was not recognized.

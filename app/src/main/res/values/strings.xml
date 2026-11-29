@@ -40,7 +40,7 @@
     <string name="html_help_path_EN">file:///android_asset/help.html</string>
 
     <string name="menu_show_metadata">About</string>
-    <string name="menu_get_metadata">Get metadata</string>
+    <string name="menu_get_metadata">Get Metadata</string>   <!-- ← was "Get metadata"; matches the other long-press items -->
     <string name="menu_remove_from_game_library">Remove</string>
 
     <string name="dialog_yes">Yes</string>
