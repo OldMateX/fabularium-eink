@@ -126,6 +126,12 @@
         <item name="tabRippleColor">@null</item>
     </style>
 
+    <!-- ← NEW: size of "Fabularium" in the main toolbar. Was the Material 3 default (TitleLarge, 22sp).
+    Colour isn't set here, so the toolbar overlays still control it (day / night / e-ink). -->
+    <style name="TextAppearance.Fabularium.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">18sp</item>   <!-- ← was 22sp (library default) -->
+    </style>
+
     <!-- Translucent variant for GLKActivity (game screen) -->
     <style name="Theme.Fabularium.Translucent" parent="Theme.Fabularium">
         <item name="android:windowContentOverlay">@null</item>
