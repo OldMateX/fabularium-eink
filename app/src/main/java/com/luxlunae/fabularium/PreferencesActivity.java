@@ -48,7 +48,9 @@ import java.util.Map;
 
 public class PreferencesActivity extends Activity {
     public static final String KEY_PREF_BYTE_ORDER = "pref_byteOrder";
-    public static final String KEY_PREF_DEFAULT_CHARSET = "pref_defaultCharset";
+    // ← was "pref_defaultCharset", which never matched the key in preferences.xml ("pref_defCharset"),
+    //   so the Default Character Encoding setting was ignored and games always got UTF-8.
+    public static final String KEY_PREF_DEFAULT_CHARSET = "pref_defCharset";
     public static final String KEY_PREF_CURSOR_WIDTH = "pref_cursorWidth";
     public static final String KEY_PREF_VSCROLLBAR_WIDTH = "pref_vscrollbarWidth";
     public static final String KEY_PREF_VSCROLLBAR_START_COLOR = "pref_vscrollbarStartColor";
@@ -245,21 +247,8 @@ public class PreferencesActivity extends Activity {
             super.onCreate(savedInstanceState);
             addPreferencesFromResource(R.xml.preferences);
 
-            PreferenceScreen screen = getPreferenceScreen();
-            for (int i = 0; i < screen.getPreferenceCount(); i++) {
-                Preference pref = screen.getPreference(i);
-                if (pref instanceof PreferenceCategory) {
-                    ((PreferenceCategory) pref).setLayoutResource(R.layout.pref_category_eink);
-                } else if (pref instanceof PreferenceScreen) {
-                    PreferenceScreen subScreen = (PreferenceScreen) pref;
-                    for (int j = 0; j < subScreen.getPreferenceCount(); j++) {
-                        Preference subPref = subScreen.getPreference(j);
-                        if (subPref instanceof PreferenceCategory) {
-                            ((PreferenceCategory) subPref).setLayoutResource(R.layout.pref_category_eink);
-                        }
-                    }
-                }
-            }
+            styleCategories(getPreferenceScreen());   // ← was a loop that only went two levels deep
+            rememberWrittenSummaries(getPreferenceScreen());   // ← NEW: before any summary is overwritten
 
             findPreference("pref_dark_mode").setOnPreferenceChangeListener((pref, newValue) -> {
                 AppCompatDelegate.setDefaultNightMode(
@@ -363,22 +352,63 @@ public class PreferencesActivity extends Activity {
         public void onResume() {
             super.onResume();
             getPreferenceScreen().getSharedPreferences().registerOnSharedPreferenceChangeListener(this);
-            for (int i = 0; i < getPreferenceScreen().getPreferenceCount(); ++i) {
-                Preference preference = getPreferenceScreen().getPreference(i);
-                if (preference instanceof PreferenceGroup) {
-                    PreferenceGroup preferenceGroup = (PreferenceGroup) preference;
-                    for (int j = 0; j < preferenceGroup.getPreferenceCount(); ++j) {
-                        Preference singlePref = preferenceGroup.getPreference(j);
-                        updatePreference(singlePref, singlePref.getKey());
-                    }
-                } else {
-                    if (preference instanceof CheckBoxPreference) {
-                        continue;
-                    }
-                    updatePreference(preference, preference.getKey());
+            updateSummaries(getPreferenceScreen());   // ← was a loop that only went one level deep
+
+            paintListBackgrounds(getView());
+        }
+
+        /**
+         * ← NEW: gives every category heading the e-ink layout (pref_category_eink), at any depth.
+         * The old loop stopped at two levels, which would miss the categories now inside
+         * Typography → Margins & Background and Advanced → Windows.
+         */
+        private void styleCategories(@NonNull PreferenceGroup group) {
+            for (int i = 0; i < group.getPreferenceCount(); i++) {
+                Preference p = group.getPreference(i);
+                if (p instanceof PreferenceCategory) {
+                    p.setLayoutResource(R.layout.pref_category_eink);
+                }
+                if (p instanceof PreferenceGroup) {
+                    styleCategories((PreferenceGroup) p);   // categories and sub-menus can hold more of either
                 }
             }
-            paintListBackgrounds(getView());
+        }
+
+        /** ← NEW: keys of text settings that have an explanation in preferences.xml (android:summary). */
+        private final java.util.Set<String> mWrittenSummaries = new java.util.HashSet<>();
+
+        /**
+         * ← NEW: records which text settings come with a written explanation, so updatePreference()
+         * keeps it instead of replacing it with the bare value (e.g. Border color, Root path, Default
+         * Character Encoding). Number settings with no explanation (margins, sizes) still show their value.
+         */
+        private void rememberWrittenSummaries(@NonNull PreferenceGroup group) {
+            for (int i = 0; i < group.getPreferenceCount(); i++) {
+                Preference p = group.getPreference(i);
+                if (p instanceof PreferenceGroup) {
+                    rememberWrittenSummaries((PreferenceGroup) p);
+                } else if (p instanceof android.preference.EditTextPreference && p.getKey() != null
+                        && p.getSummary() != null && p.getSummary().length() > 0) {
+                    mWrittenSummaries.add(p.getKey());
+                }
+            }
+        }
+
+        /**
+         * ← NEW: shows each setting's current value as its summary, at every depth. The old loop
+         * only reached one level down, so settings inside sub-menus of sub-menus (Typography →
+         * Margins & Background, Advanced → Windows …) would have shown no value.
+         * Groups (sub-menus, categories) are walked into, not given a summary themselves.
+         */
+        private void updateSummaries(@NonNull PreferenceGroup group) {
+            for (int i = 0; i < group.getPreferenceCount(); ++i) {
+                Preference p = group.getPreference(i);
+                if (p instanceof PreferenceGroup) {
+                    updateSummaries((PreferenceGroup) p);
+                } else {
+                    updatePreference(p, p.getKey());   // skips switches / checkboxes itself
+                }
+            }
         }
 
         @Override
@@ -415,6 +445,9 @@ public class PreferencesActivity extends Activity {
             if (FontLibrary.KEY_GUI_SIZE.equals(key)) {
                 preference.setSummary(getString(R.string.gui_text_size_summary, GuiFont.textSizePercent(getActivity())));
                 return;
+            }
+            if (mWrittenSummaries.contains(key)) {
+                return;   // ← NEW: keep its written explanation (see rememberWrittenSummaries)
             }
             SharedPreferences sharedPrefs = getPreferenceManager().getSharedPreferences();
             preference.setSummary(sharedPrefs.getString(key, "Default"));

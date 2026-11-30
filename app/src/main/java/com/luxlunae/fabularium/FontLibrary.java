@@ -37,7 +37,7 @@ import java.util.Map;
  *   1. the three fonts built into the app (assets/fonts): Linux Libertine (serif),
  *      Linux Biolinum (sans), Liberation Mono (fixed width);
  *   2. every full font found in the Fonts folder (Fabularium/Fonts, or the path set in
- *      Settings → File management → Fonts path). Families are worked out from each
+ *      Settings → Files & Folders → Fonts path). Families are worked out from each
  *      file's own internal name (FontFileInfo), so file names don't matter.
  * Families missing any of the four styles are left out.
  *
