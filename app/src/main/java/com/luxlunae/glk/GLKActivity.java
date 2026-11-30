@@ -681,6 +681,10 @@ Intent intent = getIntent();
      */
     public boolean toggleCommandBoard() {
         if (mCommandBoard == null) {
+            // ← NEW: say why, so a double-tap that does nothing isn't a mystery
+            if (mModel != null && mModel.mCommandBoardOffReason != null) {
+                Toast.makeText(this, mModel.mCommandBoardOffReason, Toast.LENGTH_SHORT).show();
+            }
             return false;
         }
         mCommandBoard.toggle();

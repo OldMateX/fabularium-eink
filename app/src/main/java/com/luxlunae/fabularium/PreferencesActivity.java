@@ -284,6 +284,44 @@ public class PreferencesActivity extends Activity {
             // ← NEW: GUI text size. Rebuild Settings at the new size (MainActivity follows via its stamp).
             findPreference(FontLibrary.KEY_GUI_SIZE).setOnPreferenceChangeListener(rebuild);
             findPreference(FontLibrary.KEY_GUI).setOnPreferenceChangeListener(rebuild);
+
+            setUpCommandBoardList();   // ← NEW: User Input → Command board layout
+        }
+
+        /**
+         * ← NEW: fills User Input → Command board layout with the boards in commandboard.ini,
+         * plus "Use fab.ini setting" (value "") at the top. Re-read each time Settings opens,
+         * so boards added to the file show up without restarting.
+         */
+        private void setUpCommandBoardList() {
+            Preference p = findPreference(CommandBoardConfig.KEY_BOARD);
+            if (!(p instanceof ListPreference)) {
+                return;
+            }
+            ListPreference lp = (ListPreference) p;
+            java.util.List<String> entries = new java.util.ArrayList<>();
+            java.util.List<String> values = new java.util.ArrayList<>();
+            entries.add(getString(R.string.command_board_use_fab_ini));
+            values.add(CommandBoardConfig.USE_FAB_INI);
+            for (String n : CommandBoardConfig.names(getActivity())) {
+                entries.add(n);
+                values.add(n);
+            }
+            lp.setEntries(entries.toArray(new CharSequence[0]));
+            lp.setEntryValues(values.toArray(new CharSequence[0]));
+            updateCommandBoardSummary(lp);
+        }
+
+        /** ← NEW: summary = chosen board, "Use fab.ini setting", or a note if the board isn't in the file any more. */
+        private void updateCommandBoardSummary(@NonNull ListPreference lp) {
+            String v = lp.getValue();
+            if (v == null || v.isEmpty()) {
+                lp.setSummary(R.string.command_board_use_fab_ini);
+            } else if (lp.findIndexOfValue(v) < 0) {
+                lp.setSummary(getString(R.string.command_board_not_found, v));
+            } else {
+                lp.setSummary(v);
+            }
         }
 
         /**
@@ -436,6 +474,10 @@ public class PreferencesActivity extends Activity {
                 }
                 if (FontLibrary.KEY_GUI.equals(key)) {
                     updateFontSummary(listPreference, null);
+                    return;
+                }
+                if (CommandBoardConfig.KEY_BOARD.equals(key)) {   // ← NEW
+                    updateCommandBoardSummary(listPreference);
                     return;
                 }
                 listPreference.setSummary(listPreference.getEntry());

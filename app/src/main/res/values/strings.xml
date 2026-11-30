@@ -87,6 +87,9 @@
     <!-- Spinner text for Create E-ink Cover(s); a "(12 / 85)" count is appended during the batch -->
     <!-- ← NEW: font settings (FontLibrary / GuiFont / PreferencesActivity) -->
     <string name="font_use_fab_ini">Fabularium default</string>   <!-- ← was "Use fab.ini fonts" -->
+    <!-- ← NEW: Settings → User Input → Command board layout -->
+    <string name="command_board_use_fab_ini">Use fab.ini setting (first board)</string>
+    <string name="command_board_not_found">%1$s (not in commandboard.ini: using the first board)</string>
     <string name="font_not_found">%1$s: not in the Fonts folder (needs Regular, Bold, Italic and Bold Italic). Using %2$s.</string>
     <string name="font_fallback_fab_ini">the Fabularium default</string>   <!-- ← was "the fab.ini fonts" -->
     <string name="font_fallback_device">the device font</string>

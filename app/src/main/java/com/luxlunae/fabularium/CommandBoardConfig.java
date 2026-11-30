@@ -52,11 +52,22 @@ import java.util.Locale;
  *
  * Text inside quotes is kept exactly, including trailing spaces: "give " must stay "give ".
  *
- * A missing or unreadable file gives an empty list, which turns the feature off.
+ * If the Fabularium folder has no copy, the one built into the app is used (parse(Context)).
+ * If neither can be read the list is empty, which turns the feature off.
+ *
+ * Settings → User Input has a switch (KEY_ON) and a layout list (KEY_BOARD). See GLKModel.
  */
 public final class CommandBoardConfig {
 
     public static final String INI_NAME = "commandboard.ini";
+
+    // ← NEW: Settings → User Input → Command board / Command board layout
+    /** Switch. Off = no command board in any game, whatever fab.ini says. */
+    public static final String KEY_ON = "pref_command_board";
+    public static final boolean DEF_ON = true;
+    /** Board name, or USE_FAB_INI ("") to use fab.ini's "commandboard" line (out of the box: the first board). */
+    public static final String KEY_BOARD = "pref_command_board_name";
+    public static final String USE_FAB_INI = "";
 
     /** Defaults for fields 6 / 7 and for a board without a LAYOUT line. */
     static final int DEF_PRIMARY_SP = 14, DEF_SECONDARY_SP = 10, DEF_COLS = 7;   // ← NEW: named instead of literals
@@ -141,18 +152,40 @@ public final class CommandBoardConfig {
 
     /**
      * Reads commandboard.ini from the Fabularium folder.
+     * ← NEW: if it isn't there (not copied yet, or deleted), reads the copy built into the
+     * app instead, so the board works straight after installing. To turn the board off,
+     * use the Settings switch or "commandboard off" in fab.ini rather than deleting the file.
      *
-     * @return the boards in file order, or an empty list if the file is missing/unreadable.
+     * @return the boards in file order, or an empty list if neither copy can be read.
      */
     @NonNull
     public static List<Board> parse(@NonNull Context c) {
-        File ini;
+        File ini = null;
         try {
             ini = new File(GLKConstants.getDir(c, null), INI_NAME);
         } catch (IOException | SecurityException e) {
-            return new ArrayList<>();
+            // no storage access: fall through to the built-in copy
         }
-        return parse(ini);
+        if (ini != null && ini.isFile()) {
+            return parse(ini);
+        }
+        List<Board> boards = new ArrayList<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open(INI_NAME), StandardCharsets.UTF_8))) {
+            parse(r, boards);
+        } catch (IOException e) {
+            FabLogger.warn("CommandBoardConfig: no " + INI_NAME + " in the Fabularium folder or the app");
+        }
+        return boards;
+    }
+
+    /** ← NEW: board names in file order, for the Settings list. */
+    @NonNull
+    public static List<String> names(@NonNull Context c) {
+        List<String> l = new ArrayList<>();
+        for (Board b : parse(c)) {
+            l.add(b.name);
+        }
+        return l;
     }
 
     /** ← NEW: the file-only part, split out so it can be tested without Android. */

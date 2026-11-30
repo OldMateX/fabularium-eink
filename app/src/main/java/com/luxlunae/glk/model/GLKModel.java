@@ -174,6 +174,13 @@ public class GLKModel extends AndroidViewModel {
     /** ← NEW: the board GLKActivity shows on double-tap, or null = command board off (setting off, or no commandboard.ini). */
     @Nullable
     public CommandBoardConfig.Board mCommandBoard = null;
+    /** ← NEW: Settings → User Input → Command board (switch) and Command board layout ("" = use fab.ini). */
+    private boolean mCommandBoardPrefOn = CommandBoardConfig.DEF_ON;
+    @NonNull
+    private String mCommandBoardPref = CommandBoardConfig.USE_FAB_INI;
+    /** ← NEW: why there's no board (shown on double-tap), or null when there is one. */
+    @Nullable
+    public String mCommandBoardOffReason = null;
     public String mTerpName;
     public String mTerpLibName;
     public boolean mTerpIsJava = false;
@@ -575,6 +582,9 @@ public class GLKModel extends AndroidViewModel {
         }
 
         mUseBuiltinKeyboard = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_BUILTIN_KEYBOARD, true);
+        mCommandBoardPrefOn = sharedPref.getBoolean(CommandBoardConfig.KEY_ON, CommandBoardConfig.DEF_ON);   // ← NEW
+        String cbPref = sharedPref.getString(CommandBoardConfig.KEY_BOARD, CommandBoardConfig.USE_FAB_INI);   // ← NEW
+        mCommandBoardPref = (cbPref != null) ? cbPref : CommandBoardConfig.USE_FAB_INI;
         mStoryFontPref = sharedPref.getString(FontLibrary.KEY_STORY, FontLibrary.DEF_STORY);   // ← NEW
         mMonoFontPref = sharedPref.getString(FontLibrary.KEY_MONO, FontLibrary.DEF_MONO);      // ← NEW
         mUsingHardwareKeyboard = res.getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS;
@@ -860,17 +870,26 @@ public class GLKModel extends AndroidViewModel {
 
         // ← NEW: command board. Done after ALL ini files are read (global fab.ini, then the
         // game's own .ini), so a game's "commandboard ..." line wins, like "keyboard ...".
-        // Not set at all = on (first board), so existing fab.ini copies get the feature too;
-        // it stays hidden until a double-tap. No commandboard.ini = off.
-        if ("off".equalsIgnoreCase(mCommandBoardName)) {
-            mCommandBoard = null;
-            GLKLogger.debug("Command board turned off.");
+        // Order of say-so:
+        //   1. Settings switch off              → no board, in any game
+        //   2. Settings layout picked           → that board (beats fab.ini)
+        //   3. fab.ini / game .ini commandboard → off, on (first board) or a board name
+        //   4. nothing set anywhere             → on, first board
+        // It stays hidden until a double-tap either way.
+        mCommandBoard = null;
+        mCommandBoardOffReason = null;
+        String cbName = !mCommandBoardPref.isEmpty() ? mCommandBoardPref : mCommandBoardName;
+        if (!mCommandBoardPrefOn) {
+            mCommandBoardOffReason = "Command board is turned off in Settings \u2192 User Input.";
+        } else if ("off".equalsIgnoreCase(cbName)) {
+            mCommandBoardOffReason = "Command board is turned off by \"commandboard off\" in fab.ini (or this game's .ini).";
         } else {
-            mCommandBoard = CommandBoardConfig.choose(CommandBoardConfig.parse(getApplicationContext()), mCommandBoardName);
+            mCommandBoard = CommandBoardConfig.choose(CommandBoardConfig.parse(getApplicationContext()), cbName);
             if (mCommandBoard == null) {
-                GLKLogger.debug("No command board: " + CommandBoardConfig.INI_NAME + " missing or has no boards.");
+                mCommandBoardOffReason = "No command board: " + CommandBoardConfig.INI_NAME + " is missing or has no boards.";
             }
         }
+        GLKLogger.debug((mCommandBoard != null) ? "Command board: [" + mCommandBoard.name + "]" : mCommandBoardOffReason);
 
         GLKLogger.flush();
     }

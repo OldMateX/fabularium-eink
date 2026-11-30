@@ -216,6 +216,21 @@
             android:key="pref_gestures_enabled"
             android:summary="Swipe on the game text to travel: up = n, down = s, diagonals = ne, se, sw, nw."
             android:title="Swipe Travel" />
+        <!-- ← NEW: command board. Keys: CommandBoardConfig.KEY_ON / KEY_BOARD. Read when a game
+             starts (GLKModel.initialise), so changes apply to the next game you open. -->
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="pref_command_board"
+            android:summary="Double-tap the game text to show or hide a panel of command buttons at the top of the screen. Tap a button for its main command; press and hold for the smaller one. Buttons are set in commandboard.ini."
+            android:title="Command board" />
+        <!-- Entries filled in code from commandboard.ini (PreferencesActivity.setUpCommandBoardList). -->
+        <ListPreference
+            android:defaultValue=""
+            android:dependency="pref_command_board"
+            android:entries="@array/fontPlaceholder"
+            android:entryValues="@array/fontPlaceholder"
+            android:key="pref_command_board_name"
+            android:title="Command board layout" />
     </PreferenceScreen>
     <!-- ← was "Speech-Text conversion". Same settings. -->
     <PreferenceScreen android:title="Read Aloud">
