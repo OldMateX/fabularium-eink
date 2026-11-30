@@ -1,0 +1,277 @@
+From c8108d10cf4b061cf960611a257716995f580276 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 07:23:46 +1030
+Subject: [PATCH] Command board: Settings switch and layout list, built-in
+ fallback, off-reason toast
+
+- Settings > User Input > Command board (switch, default on) and
+  Command board layout (boards from commandboard.ini, or use fab.ini)
+- Settings switch off beats fab.ini; a picked layout beats fab.ini's name
+- commandboard.ini missing from the Fabularium folder: use the app's copy
+- Double-tap with no board shows why (Toast)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPkHZQVuMBELVStTvPXJkG
+---
+ .../fabularium/CommandBoardConfig.java        | 43 ++++++++++++++++---
+ .../fabularium/PreferencesActivity.java       | 42 ++++++++++++++++++
+ .../java/com/luxlunae/glk/GLKActivity.java    |  4 ++
+ .../java/com/luxlunae/glk/model/GLKModel.java | 33 +++++++++++---
+ app/src/main/res/values/strings.xml           |  3 ++
+ app/src/main/res/xml/preferences.xml          | 15 +++++++
+ 6 files changed, 128 insertions(+), 12 deletions(-)
+
+diff --git a/app/src/main/java/com/luxlunae/fabularium/CommandBoardConfig.java b/app/src/main/java/com/luxlunae/fabularium/CommandBoardConfig.java
+index 7f3932b..b6d7b88 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/CommandBoardConfig.java
++++ b/app/src/main/java/com/luxlunae/fabularium/CommandBoardConfig.java
+@@ -52,12 +52,23 @@ import java.util.Locale;
+  *
+  * Text inside quotes is kept exactly, including trailing spaces: "give " must stay "give ".
+  *
+- * A missing or unreadable file gives an empty list, which turns the feature off.
++ * If the Fabularium folder has no copy, the one built into the app is used (parse(Context)).
++ * If neither can be read the list is empty, which turns the feature off.
++ *
++ * Settings → User Input has a switch (KEY_ON) and a layout list (KEY_BOARD). See GLKModel.
+  */
+ public final class CommandBoardConfig {
+ 
+     public static final String INI_NAME = "commandboard.ini";
+ 
++    // ← NEW: Settings → User Input → Command board / Command board layout
++    /** Switch. Off = no command board in any game, whatever fab.ini says. */
++    public static final String KEY_ON = "pref_command_board";
++    public static final boolean DEF_ON = true;
++    /** Board name, or USE_FAB_INI ("") to use fab.ini's "commandboard" line (out of the box: the first board). */
++    public static final String KEY_BOARD = "pref_command_board_name";
++    public static final String USE_FAB_INI = "";
++
+     /** Defaults for fields 6 / 7 and for a board without a LAYOUT line. */
+     static final int DEF_PRIMARY_SP = 14, DEF_SECONDARY_SP = 10, DEF_COLS = 7;   // ← NEW: named instead of literals
+     /** Size limits so a typo ("140") can't make a button fill the screen. */
+@@ -141,18 +152,40 @@ public final class CommandBoardConfig {
+ 
+     /**
+      * Reads commandboard.ini from the Fabularium folder.
++     * ← NEW: if it isn't there (not copied yet, or deleted), reads the copy built into the
++     * app instead, so the board works straight after installing. To turn the board off,
++     * use the Settings switch or "commandboard off" in fab.ini rather than deleting the file.
+      *
+-     * @return the boards in file order, or an empty list if the file is missing/unreadable.
++     * @return the boards in file order, or an empty list if neither copy can be read.
+      */
+     @NonNull
+     public static List<Board> parse(@NonNull Context c) {
+-        File ini;
++        File ini = null;
+         try {
+             ini = new File(GLKConstants.getDir(c, null), INI_NAME);
+         } catch (IOException | SecurityException e) {
+-            return new ArrayList<>();
++            // no storage access: fall through to the built-in copy
++        }
++        if (ini != null && ini.isFile()) {
++            return parse(ini);
++        }
++        List<Board> boards = new ArrayList<>();
++        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open(INI_NAME), StandardCharsets.UTF_8))) {
++            parse(r, boards);
++        } catch (IOException e) {
++            FabLogger.warn("CommandBoardConfig: no " + INI_NAME + " in the Fabularium folder or the app");
++        }
++        return boards;
++    }
++
++    /** ← NEW: board names in file order, for the Settings list. */
++    @NonNull
++    public static List<String> names(@NonNull Context c) {
++        List<String> l = new ArrayList<>();
++        for (Board b : parse(c)) {
++            l.add(b.name);
+         }
+-        return parse(ini);
++        return l;
+     }
+ 
+     /** ← NEW: the file-only part, split out so it can be tested without Android. */
+diff --git a/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java b/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
+index b46e7c8..76b8aa4 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
++++ b/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
+@@ -284,6 +284,44 @@ public class PreferencesActivity extends Activity {
+             // ← NEW: GUI text size. Rebuild Settings at the new size (MainActivity follows via its stamp).
+             findPreference(FontLibrary.KEY_GUI_SIZE).setOnPreferenceChangeListener(rebuild);
+             findPreference(FontLibrary.KEY_GUI).setOnPreferenceChangeListener(rebuild);
++
++            setUpCommandBoardList();   // ← NEW: User Input → Command board layout
++        }
++
++        /**
++         * ← NEW: fills User Input → Command board layout with the boards in commandboard.ini,
++         * plus "Use fab.ini setting" (value "") at the top. Re-read each time Settings opens,
++         * so boards added to the file show up without restarting.
++         */
++        private void setUpCommandBoardList() {
++            Preference p = findPreference(CommandBoardConfig.KEY_BOARD);
++            if (!(p instanceof ListPreference)) {
++                return;
++            }
++            ListPreference lp = (ListPreference) p;
++            java.util.List<String> entries = new java.util.ArrayList<>();
++            java.util.List<String> values = new java.util.ArrayList<>();
++            entries.add(getString(R.string.command_board_use_fab_ini));
++            values.add(CommandBoardConfig.USE_FAB_INI);
++            for (String n : CommandBoardConfig.names(getActivity())) {
++                entries.add(n);
++                values.add(n);
++            }
++            lp.setEntries(entries.toArray(new CharSequence[0]));
++            lp.setEntryValues(values.toArray(new CharSequence[0]));
++            updateCommandBoardSummary(lp);
++        }
++
++        /** ← NEW: summary = chosen board, "Use fab.ini setting", or a note if the board isn't in the file any more. */
++        private void updateCommandBoardSummary(@NonNull ListPreference lp) {
++            String v = lp.getValue();
++            if (v == null || v.isEmpty()) {
++                lp.setSummary(R.string.command_board_use_fab_ini);
++            } else if (lp.findIndexOfValue(v) < 0) {
++                lp.setSummary(getString(R.string.command_board_not_found, v));
++            } else {
++                lp.setSummary(v);
++            }
+         }
+ 
+         /**
+@@ -438,6 +476,10 @@ public class PreferencesActivity extends Activity {
+                     updateFontSummary(listPreference, null);
+                     return;
+                 }
++                if (CommandBoardConfig.KEY_BOARD.equals(key)) {   // ← NEW
++                    updateCommandBoardSummary(listPreference);
++                    return;
++                }
+                 listPreference.setSummary(listPreference.getEntry());
+                 return;
+             }
+diff --git a/app/src/main/java/com/luxlunae/glk/GLKActivity.java b/app/src/main/java/com/luxlunae/glk/GLKActivity.java
+index edf6812..4637ed6 100644
+--- a/app/src/main/java/com/luxlunae/glk/GLKActivity.java
++++ b/app/src/main/java/com/luxlunae/glk/GLKActivity.java
+@@ -681,6 +681,10 @@ Intent intent = getIntent();
+      */
+     public boolean toggleCommandBoard() {
+         if (mCommandBoard == null) {
++            // ← NEW: say why, so a double-tap that does nothing isn't a mystery
++            if (mModel != null && mModel.mCommandBoardOffReason != null) {
++                Toast.makeText(this, mModel.mCommandBoardOffReason, Toast.LENGTH_SHORT).show();
++            }
+             return false;
+         }
+         mCommandBoard.toggle();
+diff --git a/app/src/main/java/com/luxlunae/glk/model/GLKModel.java b/app/src/main/java/com/luxlunae/glk/model/GLKModel.java
+index ea2b0bf..8d4a489 100644
+--- a/app/src/main/java/com/luxlunae/glk/model/GLKModel.java
++++ b/app/src/main/java/com/luxlunae/glk/model/GLKModel.java
+@@ -174,6 +174,13 @@ public class GLKModel extends AndroidViewModel {
+     /** ← NEW: the board GLKActivity shows on double-tap, or null = command board off (setting off, or no commandboard.ini). */
+     @Nullable
+     public CommandBoardConfig.Board mCommandBoard = null;
++    /** ← NEW: Settings → User Input → Command board (switch) and Command board layout ("" = use fab.ini). */
++    private boolean mCommandBoardPrefOn = CommandBoardConfig.DEF_ON;
++    @NonNull
++    private String mCommandBoardPref = CommandBoardConfig.USE_FAB_INI;
++    /** ← NEW: why there's no board (shown on double-tap), or null when there is one. */
++    @Nullable
++    public String mCommandBoardOffReason = null;
+     public String mTerpName;
+     public String mTerpLibName;
+     public boolean mTerpIsJava = false;
+@@ -575,6 +582,9 @@ public class GLKModel extends AndroidViewModel {
+         }
+ 
+         mUseBuiltinKeyboard = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_BUILTIN_KEYBOARD, true);
++        mCommandBoardPrefOn = sharedPref.getBoolean(CommandBoardConfig.KEY_ON, CommandBoardConfig.DEF_ON);   // ← NEW
++        String cbPref = sharedPref.getString(CommandBoardConfig.KEY_BOARD, CommandBoardConfig.USE_FAB_INI);   // ← NEW
++        mCommandBoardPref = (cbPref != null) ? cbPref : CommandBoardConfig.USE_FAB_INI;
+         mStoryFontPref = sharedPref.getString(FontLibrary.KEY_STORY, FontLibrary.DEF_STORY);   // ← NEW
+         mMonoFontPref = sharedPref.getString(FontLibrary.KEY_MONO, FontLibrary.DEF_MONO);      // ← NEW
+         mUsingHardwareKeyboard = res.getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS;
+@@ -860,17 +870,26 @@ public class GLKModel extends AndroidViewModel {
+ 
+         // ← NEW: command board. Done after ALL ini files are read (global fab.ini, then the
+         // game's own .ini), so a game's "commandboard ..." line wins, like "keyboard ...".
+-        // Not set at all = on (first board), so existing fab.ini copies get the feature too;
+-        // it stays hidden until a double-tap. No commandboard.ini = off.
+-        if ("off".equalsIgnoreCase(mCommandBoardName)) {
+-            mCommandBoard = null;
+-            GLKLogger.debug("Command board turned off.");
++        // Order of say-so:
++        //   1. Settings switch off              → no board, in any game
++        //   2. Settings layout picked           → that board (beats fab.ini)
++        //   3. fab.ini / game .ini commandboard → off, on (first board) or a board name
++        //   4. nothing set anywhere             → on, first board
++        // It stays hidden until a double-tap either way.
++        mCommandBoard = null;
++        mCommandBoardOffReason = null;
++        String cbName = !mCommandBoardPref.isEmpty() ? mCommandBoardPref : mCommandBoardName;
++        if (!mCommandBoardPrefOn) {
++            mCommandBoardOffReason = "Command board is turned off in Settings \u2192 User Input.";
++        } else if ("off".equalsIgnoreCase(cbName)) {
++            mCommandBoardOffReason = "Command board is turned off by \"commandboard off\" in fab.ini (or this game's .ini).";
+         } else {
+-            mCommandBoard = CommandBoardConfig.choose(CommandBoardConfig.parse(getApplicationContext()), mCommandBoardName);
++            mCommandBoard = CommandBoardConfig.choose(CommandBoardConfig.parse(getApplicationContext()), cbName);
+             if (mCommandBoard == null) {
+-                GLKLogger.debug("No command board: " + CommandBoardConfig.INI_NAME + " missing or has no boards.");
++                mCommandBoardOffReason = "No command board: " + CommandBoardConfig.INI_NAME + " is missing or has no boards.";
+             }
+         }
++        GLKLogger.debug((mCommandBoard != null) ? "Command board: [" + mCommandBoard.name + "]" : mCommandBoardOffReason);
+ 
+         GLKLogger.flush();
+     }
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index cb89337..5ed5778 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -87,6 +87,9 @@
+     <!-- Spinner text for Create E-ink Cover(s); a "(12 / 85)" count is appended during the batch -->
+     <!-- ← NEW: font settings (FontLibrary / GuiFont / PreferencesActivity) -->
+     <string name="font_use_fab_ini">Fabularium default</string>   <!-- ← was "Use fab.ini fonts" -->
++    <!-- ← NEW: Settings → User Input → Command board layout -->
++    <string name="command_board_use_fab_ini">Use fab.ini setting (first board)</string>
++    <string name="command_board_not_found">%1$s (not in commandboard.ini: using the first board)</string>
+     <string name="font_not_found">%1$s: not in the Fonts folder (needs Regular, Bold, Italic and Bold Italic). Using %2$s.</string>
+     <string name="font_fallback_fab_ini">the Fabularium default</string>   <!-- ← was "the fab.ini fonts" -->
+     <string name="font_fallback_device">the device font</string>
+diff --git a/app/src/main/res/xml/preferences.xml b/app/src/main/res/xml/preferences.xml
+index 76b868b..97b3a48 100644
+--- a/app/src/main/res/xml/preferences.xml
++++ b/app/src/main/res/xml/preferences.xml
+@@ -216,6 +216,21 @@
+             android:key="pref_gestures_enabled"
+             android:summary="Swipe on the game text to travel: up = n, down = s, diagonals = ne, se, sw, nw."
+             android:title="Swipe Travel" />
++        <!-- ← NEW: command board. Keys: CommandBoardConfig.KEY_ON / KEY_BOARD. Read when a game
++             starts (GLKModel.initialise), so changes apply to the next game you open. -->
++        <SwitchPreference
++            android:defaultValue="true"
++            android:key="pref_command_board"
++            android:summary="Double-tap the game text to show or hide a panel of command buttons at the top of the screen. Tap a button for its main command; press and hold for the smaller one. Buttons are set in commandboard.ini."
++            android:title="Command board" />
++        <!-- Entries filled in code from commandboard.ini (PreferencesActivity.setUpCommandBoardList). -->
++        <ListPreference
++            android:defaultValue=""
++            android:dependency="pref_command_board"
++            android:entries="@array/fontPlaceholder"
++            android:entryValues="@array/fontPlaceholder"
++            android:key="pref_command_board_name"
++            android:title="Command board layout" />
+     </PreferenceScreen>
+     <!-- ← was "Speech-Text conversion". Same settings. -->
+     <PreferenceScreen android:title="Read Aloud">
+-- 
+2.43.0
+
