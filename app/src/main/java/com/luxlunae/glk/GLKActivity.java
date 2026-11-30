@@ -134,6 +134,9 @@ public class GLKActivity extends FragmentActivity
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         GLKLogger.initialise(this);
+        if (savedInstanceState == null) {
+            CommandHistory.reset();   // ← NEW: fresh command history for each game (kept if the screen is just rebuilt)
+        }
 
         // Apply theme before super.onCreate()
         boolean dark = ThemePrefs.isDark(this);

@@ -44,6 +44,7 @@ import android.widget.LinearLayout;
 
 import com.luxlunae.fabularium.GamePrefs;
 import com.luxlunae.fabularium.VolumePager;
+import com.luxlunae.glk.CommandHistory;   // ← NEW: Up / Down command history
 import com.luxlunae.glk.GLKActivity;
 import com.luxlunae.glk.GLKConstants;
 import com.luxlunae.glk.GLKLogger;
@@ -209,6 +210,7 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
             // ENTER (or custom terminator): flush the input buffer to the game
             if (mModel.mInputBB != null) {
                 String input = mModel.mInput.toString();
+                CommandHistory.add(input);   // ← NEW: remember it for Up / Down (blank lines are ignored)
                 announceForAccessibility(input);
                 mModel.echoString(input);
                 len = mModel.mCharsetMgr.putGLKString(input, mModel.mInputBB, mModel.mIs32Bit, false);
@@ -216,6 +218,30 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
                 len = 0;
             }
             lineDone = true;
+        } else if (key == GLKConstants.keycode_Up || key == GLKConstants.keycode_Down) {
+            // ← NEW: command history (Gargoyle-style). Up = previous command, Down = next one,
+            //   then back to what you were typing. Replaces the input line; you can edit it
+            //   before pressing Return. Comes AFTER the terminator check above, so a game that
+            //   asked for Up / Down as line terminators still gets them.
+            //   (Before this, Up / Down fell through to "normal character" and were dropped or
+            //   added as a junk character.)
+            String recalled = (key == GLKConstants.keycode_Up)
+                    ? CommandHistory.older(mModel.mInput.toString())
+                    : CommandHistory.newer();
+            if (recalled != null) {
+                mModel.mInput.setLength(0);
+                for (int i = 0; i < recalled.length(); ) {
+                    int cp = recalled.codePointAt(i);
+                    i += Character.charCount(cp);
+                    // same rules as typing a character (below): 8-bit games get '?' for anything over 255
+                    if (!mModel.mIs32Bit) {
+                        mModel.mInput.append(cp > 255 ? (char) 0x3F : (char) cp);
+                    } else {
+                        mModel.mInput.appendCodePoint(cp);
+                    }
+                }
+                len = mModel.mInput.length();
+            }
         } else {
             // Normal character: append to the input buffer
             if (!mModel.mIs32Bit) {
