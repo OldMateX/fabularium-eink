@@ -1,0 +1,248 @@
+From f29117695eb5d4724e9c5ac950d191d816b1a285 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 13:54:38 +1030
+Subject: [PATCH] Fonts: Fabularium default story font; GUI text size setting
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPkHZQVuMBELVStTvPXJkG
+---
+ .../com/luxlunae/fabularium/FontLibrary.java  | 11 +++-
+ .../java/com/luxlunae/fabularium/GuiFont.java | 60 ++++++++++++++++++-
+ .../com/luxlunae/fabularium/MainActivity.java |  8 +++
+ .../fabularium/PreferencesActivity.java       | 14 ++++-
+ app/src/main/res/values/strings.xml           |  5 +-
+ app/src/main/res/xml/preferences.xml          | 18 +++++-
+ 6 files changed, 104 insertions(+), 12 deletions(-)
+
+diff --git a/app/src/main/java/com/luxlunae/fabularium/FontLibrary.java b/app/src/main/java/com/luxlunae/fabularium/FontLibrary.java
+index 1743a55..d72ae14 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/FontLibrary.java
++++ b/app/src/main/java/com/luxlunae/fabularium/FontLibrary.java
+@@ -57,10 +57,15 @@ public final class FontLibrary {
+     /** App Appearance → GUI font. */
+     public static final String KEY_GUI = "pref_gui_font";
+ 
+-    /** Value meaning "don't override, use the fonts set in fab.ini". */
++    /** ← NEW: App Appearance → GUI text size, in % of normal (100 = unchanged). Text only; covers etc. keep their size. */
++    public static final String KEY_GUI_SIZE = "pref_gui_text_size";
++    public static final int DEF_GUI_SIZE = 100, MIN_GUI_SIZE = 50, MAX_GUI_SIZE = 200;
++
++    /** Value meaning "don't override, use the fonts set in fab.ini" = Fabularium's default fonts. */
+     public static final String USE_FAB_INI = "";
+-    public static final String DEF_STORY = "Gargoyle Serif";   // Gargoyle's default; must be in the Fonts folder
+-    public static final String DEF_MONO = USE_FAB_INI;
++    public static final String DEF_STORY = USE_FAB_INI;        // ← was "Gargoyle Serif". Now Fabularium's own default: whatever fab.ini sets
++                                                               //   (out of the box: the device's serif font for story text)
++    public static final String DEF_MONO = USE_FAB_INI;         // fab.ini's monofont: Liberation Mono out of the box
+     public static final String DEF_GUI = "Linux Biolinum";     // built in, clean sans
+ 
+     /** One selectable family. files[] holds asset paths (built-in) or absolute paths (Fonts folder). */
+diff --git a/app/src/main/java/com/luxlunae/fabularium/GuiFont.java b/app/src/main/java/com/luxlunae/fabularium/GuiFont.java
+index 3d36d49..6fe2a0c 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/GuiFont.java
++++ b/app/src/main/java/com/luxlunae/fabularium/GuiFont.java
+@@ -50,6 +50,8 @@ import androidx.preference.PreferenceManager;
+  *      first, so tinting etc. is unchanged.
+  *   2. attach(activity), called from onResume(): re-walks the window on every layout,
+  *      for text views made in code rather than inflated (toolbar title, tab labels).
++ * GUI text size (NEW): see textSizePercent() / wrapScale() below.
++ *
+  * Changing the setting recreates the screens (MainActivity's stamp, PreferencesActivity's
+  * listener), so nothing needs to be "un-applied".
+  */
+@@ -68,12 +70,64 @@ public final class GuiFont {
+         return FontLibrary.load(c, p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI));
+     }
+ 
+-    /** Changes whenever the GUI font setting changes (MainActivity recreates itself on a change). */
++    /** Changes whenever the GUI font or GUI text size changes (MainActivity recreates itself on a change). */
+     @NonNull
+     public static String stamp(@NonNull Context c) {
+         SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(c);
+-        return p.getBoolean(FontLibrary.KEY_GUI_ON, false)
+-                ? p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI) : "device";
++        return (p.getBoolean(FontLibrary.KEY_GUI_ON, false)
++                ? p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI) : "device")
++                + "@" + textSizePercent(c);   // ← NEW: size is part of the stamp too
++    }
++
++    // ------------------------------------------------------------------
++    // ← NEW: GUI text size (App Appearance → GUI text size (%))
++    //
++    // Done by scaling Android's own "font size" (Configuration.fontScale) for Fabularium's
++    // library screens only, so every sp-sized text (toolbar, tabs, lists, menus, Settings,
++    // pop-ups) grows or shrinks together and keeps its proportions. Covers, icons, margins
++    // (dp) don't change. It multiplies the device's font size setting rather than replacing it.
++    // GLKActivity (game screen) never calls this, so game text keeps Typography's sizes.
++    // ------------------------------------------------------------------
++
++    /** The GUI text size setting in %, clamped to 50–200. Bad / empty input = 100. */
++    public static int textSizePercent(@NonNull Context c) {
++        String v = PreferenceManager.getDefaultSharedPreferences(c)
++                .getString(FontLibrary.KEY_GUI_SIZE, String.valueOf(FontLibrary.DEF_GUI_SIZE));
++        int pct;
++        try {
++            pct = Integer.parseInt(v.trim());
++        } catch (RuntimeException e) {   // NumberFormatException / null
++            pct = FontLibrary.DEF_GUI_SIZE;
++        }
++        return Math.max(FontLibrary.MIN_GUI_SIZE, Math.min(FontLibrary.MAX_GUI_SIZE, pct));
++    }
++
++    /**
++     * fontScale to use for the library screens, or 0 ("not set": keep the device's) at 100%.
++     * For PreferencesActivity, which already builds an override Configuration.
++     */
++    public static float fontScale(@NonNull Context base) {
++        int pct = textSizePercent(base);
++        if (pct == 100) {
++            return 0f;
++        }
++        return base.getResources().getConfiguration().fontScale * pct / 100f;
++    }
++
++    /**
++     * For MainActivity.attachBaseContext(): the same context with fontScale scaled, or the
++     * context unchanged at 100%. (createConfigurationContext is the AppCompat-safe way; it
++     * doesn't fight AppCompat's own dark-mode handling the way applyOverrideConfiguration can.)
++     */
++    @NonNull
++    public static Context wrapScale(@NonNull Context base) {
++        float scale = fontScale(base);
++        if (scale == 0f) {
++            return base;
++        }
++        android.content.res.Configuration cfg = new android.content.res.Configuration(base.getResources().getConfiguration());
++        cfg.fontScale = scale;
++        return base.createConfigurationContext(cfg);
+     }
+ 
+     // ------------------------------------------------------------------
+diff --git a/app/src/main/java/com/luxlunae/fabularium/MainActivity.java b/app/src/main/java/com/luxlunae/fabularium/MainActivity.java
+index 738fdf6..e648bfc 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/MainActivity.java
++++ b/app/src/main/java/com/luxlunae/fabularium/MainActivity.java
+@@ -20,6 +20,7 @@
+ package com.luxlunae.fabularium;
+ 
+ import android.Manifest;
++import android.content.Context;   // ← NEW: attachBaseContext (GUI text size)
+ import android.content.Intent;
+ import android.content.pm.PackageManager;
+ import android.content.SharedPreferences;
+@@ -113,6 +114,13 @@ public class MainActivity extends AppCompatActivity
+                 + "|" + GuiFont.stamp(this);          // ← NEW: so does changing the GUI font
+     }
+ 
++    // ← NEW: GUI text size (Settings → App Appearance). Scales all text in this screen and
++    //   its pop-ups; 100% passes the context through unchanged. See GuiFont.wrapScale().
++    @Override
++    protected void attachBaseContext(Context newBase) {
++        super.attachBaseContext(GuiFont.wrapScale(newBase));
++    }
++
+     @Override
+     public void onCreate(@Nullable Bundle savedInstanceState) {
+         FabLogger.initialise(this);
+diff --git a/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java b/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
+index 16daede..a27248c 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
++++ b/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
+@@ -126,7 +126,9 @@ public class PreferencesActivity extends Activity {
+         super.attachBaseContext(newBase);
+         // Plain Activity, so AppCompatDelegate.setDefaultNightMode() never reaches it.
+         // Force day/night resources from the Dark mode setting (re-read on every recreate()).
+-        applyOverrideConfiguration(ThemePrefs.nightOverride(newBase));
++        android.content.res.Configuration cfg = ThemePrefs.nightOverride(newBase);
++        cfg.fontScale = GuiFont.fontScale(newBase);   // ← NEW: GUI text size (0 at 100% = keep the device's)
++        applyOverrideConfiguration(cfg);              // ← was applyOverrideConfiguration(ThemePrefs.nightOverride(newBase))
+     }
+ 
+     // Volume Key Scrolling on the main settings list
+@@ -282,11 +284,16 @@ public class PreferencesActivity extends Activity {
+                     ((ListPreference) pref).setValue((String) newValue);   // save first, then recreate reads it
+                     updateFontSummary((ListPreference) pref, pref.getKey().equals(FontLibrary.KEY_GUI)
+                             ? null : getString(R.string.font_use_fab_ini));
++                } else if (pref instanceof android.preference.EditTextPreference) {
++                    // ← NEW: GUI text size: save before recreate() reads it
++                    ((android.preference.EditTextPreference) pref).setText((String) newValue);
+                 }
+                 getActivity().recreate();
+                 return true;
+             };
+             findPreference(FontLibrary.KEY_GUI_ON).setOnPreferenceChangeListener(rebuild);
++            // ← NEW: GUI text size. Rebuild Settings at the new size (MainActivity follows via its stamp).
++            findPreference(FontLibrary.KEY_GUI_SIZE).setOnPreferenceChangeListener(rebuild);
+             findPreference(FontLibrary.KEY_GUI).setOnPreferenceChangeListener(rebuild);
+         }
+ 
+@@ -404,6 +411,11 @@ public class PreferencesActivity extends Activity {
+                 listPreference.setSummary(listPreference.getEntry());
+                 return;
+             }
++            // ← NEW: GUI text size shows as e.g. "120%" (the value actually used, after clamping to 50–200)
++            if (FontLibrary.KEY_GUI_SIZE.equals(key)) {
++                preference.setSummary(getString(R.string.gui_text_size_summary, GuiFont.textSizePercent(getActivity())));
++                return;
++            }
+             SharedPreferences sharedPrefs = getPreferenceManager().getSharedPreferences();
+             preference.setSummary(sharedPrefs.getString(key, "Default"));
+         }
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 6f3d0e8..cb89337 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -86,10 +86,11 @@
+     <string name="progress_spinner_reading_files">Reading file(s)</string>
+     <!-- Spinner text for Create E-ink Cover(s); a "(12 / 85)" count is appended during the batch -->
+     <!-- ← NEW: font settings (FontLibrary / GuiFont / PreferencesActivity) -->
+-    <string name="font_use_fab_ini">Use fab.ini fonts</string>
++    <string name="font_use_fab_ini">Fabularium default</string>   <!-- ← was "Use fab.ini fonts" -->
+     <string name="font_not_found">%1$s: not in the Fonts folder (needs Regular, Bold, Italic and Bold Italic). Using %2$s.</string>
+-    <string name="font_fallback_fab_ini">the fab.ini fonts</string>
++    <string name="font_fallback_fab_ini">the Fabularium default</string>   <!-- ← was "the fab.ini fonts" -->
+     <string name="font_fallback_device">the device font</string>
++    <string name="gui_text_size_summary">%1$d%%</string>   <!-- ← NEW: GUI text size summary, e.g. "120%" -->
+     <string name="progress_spinner_creating_eink_covers">Creating e-ink covers</string>
+ 
+     <string name="glk_exit_prompt">\n\u2014 Game over. Press any key to exit. \u2014</string>
+diff --git a/app/src/main/res/xml/preferences.xml b/app/src/main/res/xml/preferences.xml
+index 9862e15..e64c995 100644
+--- a/app/src/main/res/xml/preferences.xml
++++ b/app/src/main/res/xml/preferences.xml
+@@ -63,6 +63,16 @@
+             android:entryValues="@array/fontPlaceholder"
+             android:key="pref_gui_font"
+             android:title="GUI font" />
++        <!-- ← NEW: GUI text size, set up like Typography's Font Size (type a number). It's a
++             percentage of normal, so headings stay bigger than body text. Works with the device
++             font too (doesn't depend on Choose GUI font). Fabularium's own screens only; game
++             text keeps Typography's sizes. See GuiFont.wrapScale() / fontScale(). -->
++        <EditTextPreference
++            android:defaultValue="100"
++            android:key="pref_gui_text_size"
++            android:numeric="integer"
++            android:dialogMessage="Percent of normal size: 100 = normal, 120 = bigger, 85 = smaller (50 to 200)."
++            android:title="GUI text size (%)" />
+     </PreferenceScreen>
+     <!-- ← NEW sub-menu. Keys are unchanged, so existing on/off values carry over. -->
+     <PreferenceScreen android:title="User Input">
+@@ -88,10 +98,12 @@
+     <PreferenceScreen android:title="Typography">
+         <!-- ← NEW: game fonts. Lists are filled in code (PreferencesActivity.setUpFontList) from
+              FontLibrary: built-in fonts + full fonts in the Fonts folder, family names only.
+-             "Use fab.ini fonts" = no override. Applied when a game starts (GLKModel).
+-             Gargoyle Serif isn't built in: copy its 4 .ttf files into the Fonts folder. -->
++             "Fabularium default" = no override, use fab.ini's fonts (the device serif font for
++             story text and Liberation Mono for fixed width, out of the box). Applied when a
++             game starts (GLKModel). Sizes still come from Font Size in Text Buffer / Text Grid below.
++             ← defaultValue was "Gargoyle Serif" -->
+         <ListPreference
+-            android:defaultValue="Gargoyle Serif"
++            android:defaultValue=""
+             android:entries="@array/fontPlaceholder"
+             android:entryValues="@array/fontPlaceholder"
+             android:key="pref_game_story_font"
+-- 
+2.43.0
+
