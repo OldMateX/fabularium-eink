@@ -1,3 +1,14 @@
+/*
+ * Copyright (C) 2026 OldMateX (Fabularium e-ink fork).
+ *
+ * This file is part of Fabularium.
+ *
+ * Fabularium is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ */
+
 package com.luxlunae.fabularium;
 
 import android.content.Context;
@@ -9,28 +20,58 @@ import com.luxlunae.glk.GLKConstants;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Parses commandboard.ini and provides the board layout data to CommandBoardView.
+ * NEW: reads commandboard.ini and gives CommandBoardView the boards to draw.
  *
- * File location: Fabularium root folder (same as fab.ini, keyboards.ini).
- * Copied from assets on first run; never overwritten afterwards.
+ * File location: the Fabularium folder, next to fab.ini and keyboards.ini. It's copied
+ * from assets by MainActivity.copyCoreAssets() and reset by "Reset config files".
+ *
+ * File format:
+ *   [ NAME ]                    starts a board (the name can contain spaces: "COMMAND 2LINE")
+ *   < LAYOUT 7x3 >              columns x rows ('x' or 'X'). Optional: without it the board is
+ *                               7 columns wide with as many rows as the buttons need.
+ *   "give"|"give "|"take"|"take "||14|10
+ *     field 1  primary label     shown large; tap
+ *     field 2  primary code      sent on tap. Ends in /n = send it and press Enter,
+ *                                otherwise it's added to the command line ("give " then type a noun)
+ *     field 3  secondary label   shown small under the primary label (may be empty)
+ *     field 4  secondary code    sent on long press (may be empty = no long press)
+ *     field 5  (unused, same as keyboards.ini)
+ *     field 6  primary text size in sp   (default 14)
+ *     field 7  secondary text size in sp (default 10)
+ *   ; or #                      comment to end of line (not inside quotes)
+ *
+ * Text inside quotes is kept exactly, including trailing spaces: "give " must stay "give ".
+ *
+ * A missing or unreadable file gives an empty list, which turns the feature off.
  */
 public final class CommandBoardConfig {
 
     public static final String INI_NAME = "commandboard.ini";
 
+    /** Defaults for fields 6 / 7 and for a board without a LAYOUT line. */
+    static final int DEF_PRIMARY_SP = 14, DEF_SECONDARY_SP = 10, DEF_COLS = 7;   // ← NEW: named instead of literals
+    /** Size limits so a typo ("140") can't make a button fill the screen. */
+    static final int MIN_SP = 6, MAX_SP = 48;                                   // ← NEW
+
+    /** Code suffix meaning "send, then press Enter". */
+    private static final String ENTER_SUFFIX = "/n";
+
     /** One button in the grid. */
-    public static class Button {
+    public static final class Button {
         @NonNull public final String primaryLabel;
-        @NonNull public final String primaryCode;   // may end with /n
+        @NonNull public final String primaryCode;    // may end with /n
         @NonNull public final String secondaryLabel; // empty if none
-        @NonNull public final String secondaryCode;  // may end with /n
+        @NonNull public final String secondaryCode;  // may end with /n; empty = no long press
         public final int primarySizeSp;
         public final int secondarySizeSp;
 
@@ -45,30 +86,39 @@ public final class CommandBoardConfig {
             this.secondarySizeSp = secondarySizeSp;
         }
 
-        /** True if the code should be sent + Enter. */
+        /** True if the tap code should be sent and then Enter pressed. */
         public boolean primarySendsEnter() {
-            return primaryCode.endsWith("/n");
+            return primaryCode.endsWith(ENTER_SUFFIX);
         }
 
-        /** The text to send (without the /n suffix). */
+        /** The text to send on tap (without the /n). */
         @NonNull
         public String primaryText() {
-            return primarySendsEnter() ? primaryCode.substring(0, primaryCode.length() - 2) : primaryCode;
+            return stripEnter(primaryCode);
+        }
+
+        /** True if there is something to do on a long press. */
+        public boolean hasSecondary() {                    // ← NEW: used by the view
+            return !secondaryCode.isEmpty();
         }
 
         public boolean secondarySendsEnter() {
-            return !secondaryCode.isEmpty() && secondaryCode.endsWith("/n");
+            return secondaryCode.endsWith(ENTER_SUFFIX);
         }
 
         @NonNull
         public String secondaryText() {
-            if (secondaryCode.isEmpty()) return "";
-            return secondarySendsEnter() ? secondaryCode.substring(0, secondaryCode.length() - 2) : secondaryCode;
+            return stripEnter(secondaryCode);
+        }
+
+        @NonNull
+        private static String stripEnter(@NonNull String code) {
+            return code.endsWith(ENTER_SUFFIX) ? code.substring(0, code.length() - ENTER_SUFFIX.length()) : code;
         }
     }
 
-    /** A parsed board section. */
-    public static class Board {
+    /** One board section. */
+    public static final class Board {
         @NonNull public final String name;
         public final int cols;
         public final int rows;
@@ -78,99 +128,133 @@ public final class CommandBoardConfig {
             this.name = name;
             this.cols = cols;
             this.rows = rows;
-            this.buttons = buttons;
+            this.buttons = Collections.unmodifiableList(buttons);
         }
     }
 
     private CommandBoardConfig() {
     }
 
+    // ------------------------------------------------------------------
+    // Reading
+    // ------------------------------------------------------------------
+
     /**
      * Reads commandboard.ini from the Fabularium folder.
      *
-     * @return the parsed boards, or an empty list if the file is missing/unreadable.
+     * @return the boards in file order, or an empty list if the file is missing/unreadable.
      */
     @NonNull
     public static List<Board> parse(@NonNull Context c) {
-        List<Board> boards = new ArrayList<>();
         File ini;
         try {
             ini = new File(GLKConstants.getDir(c, null), INI_NAME);
         } catch (IOException | SecurityException e) {
-            return boards;
+            return new ArrayList<>();
         }
+        return parse(ini);
+    }
+
+    /** ← NEW: the file-only part, split out so it can be tested without Android. */
+    @NonNull
+    static List<Board> parse(@NonNull File ini) {
+        List<Board> boards = new ArrayList<>();
         if (!ini.isFile()) {
-            return boards;
+            return boards;   // no file = feature off
         }
-
-        String currentBoardName = null;
-        int currentCols = 0, currentRows = 0;
-        List<Button> currentButtons = null;
-
-        try (BufferedReader r = new BufferedReader(new FileReader(ini))) {
-            String line;
-            while ((line = r.readLine()) != null) {
-                // Strip comments
-                int cut = indexOfComment(line);
-                if (cut >= 0) {
-                    line = line.substring(0, cut);
-                }
-                line = line.trim();
-                if (line.isEmpty()) {
-                    continue;
-                }
-
-                // Board section header: [ NAME ]
-                if (line.startsWith("[") && line.endsWith("]")) {
-                    // Save previous board
-                    if (currentBoardName != null && currentButtons != null) {
-                        boards.add(new Board(currentBoardName, currentCols, currentRows, currentButtons));
-                    }
-                    currentBoardName = line.substring(1, line.length() - 1).trim();
-                    currentCols = 0;
-                    currentRows = 0;
-                    currentButtons = new ArrayList<>();
-                    continue;
-                }
-
-                // Layout directive: < LAYOUT cols x rows >
-                if (line.startsWith("<") && line.endsWith(">")) {
-                    String inner = line.substring(1, line.length() - 1).trim().toUpperCase(Locale.ROOT);
-                    if (inner.startsWith("LAYOUT")) {
-                        String dims = inner.substring(6).trim(); // "7x3"
-                        int xIdx = dims.indexOf('x');
-                        if (xIdx > 0) {
-                            try {
-                                currentCols = Integer.parseInt(dims.substring(0, xIdx).trim());
-                                currentRows = Integer.parseInt(dims.substring(xIdx + 1).trim());
-                            } catch (NumberFormatException ignored) {
-                            }
-                        }
-                    }
-                    continue;
-                }
-
-                // Button line: "label"|"code"|"label"|"code"||size|size
-                if (line.startsWith("\"") && currentButtons != null) {
-                    Button btn = parseButtonLine(line);
-                    if (btn != null) {
-                        currentButtons.add(btn);
-                    }
-                }
-            }
-            // Save last board
-            if (currentBoardName != null && currentButtons != null) {
-                boards.add(new Board(currentBoardName, currentCols, currentRows, currentButtons));
-            }
+        // ← was FileReader (platform charset). The file has UTF-8 arrows (⇑), so say so explicitly.
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(ini), StandardCharsets.UTF_8))) {
+            parse(r, boards);
         } catch (IOException e) {
             FabLogger.warn("CommandBoardConfig: couldn't read " + ini.getAbsolutePath());
         }
         return boards;
     }
 
+    /** Parses lines from r, adding finished boards to out. */
+    static void parse(@NonNull BufferedReader r, @NonNull List<Board> out) throws IOException {
+        String name = null;
+        int cols = 0, rows = 0;
+        List<Button> buttons = null;
+        boolean first = true;
+
+        String line;
+        while ((line = r.readLine()) != null) {
+            if (first) {
+                first = false;
+                if (!line.isEmpty() && line.charAt(0) == '﻿') {
+                    line = line.substring(1);   // ← NEW: Windows editors (Notepad) may add a BOM
+                }
+            }
+            int cut = indexOfComment(line);
+            if (cut >= 0) {
+                line = line.substring(0, cut);
+            }
+            line = line.trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+
+            // [ NAME ]
+            if (line.startsWith("[") && line.endsWith("]")) {
+                addBoard(out, name, cols, rows, buttons);
+                name = line.substring(1, line.length() - 1).trim();
+                cols = 0;
+                rows = 0;
+                buttons = new ArrayList<>();
+                continue;
+            }
+
+            // < LAYOUT cols x rows >
+            if (line.startsWith("<") && line.endsWith(">")) {
+                String inner = line.substring(1, line.length() - 1).trim().toUpperCase(Locale.ROOT);
+                if (inner.startsWith("LAYOUT")) {
+                    String dims = inner.substring(6).trim();   // "7X3" (upper-cased above)
+                    int xIdx = dims.indexOf('X');              // ← was indexOf('x'): never found after toUpperCase, so LAYOUT was always ignored
+                    if (xIdx > 0) {
+                        try {
+                            cols = Integer.parseInt(dims.substring(0, xIdx).trim());
+                            rows = Integer.parseInt(dims.substring(xIdx + 1).trim());
+                        } catch (NumberFormatException e) {
+                            FabLogger.warn("CommandBoardConfig: bad layout '" + line + "' in [" + name + "]");
+                            cols = rows = 0;
+                        }
+                    }
+                }
+                continue;
+            }
+
+            // "label"|"code"|"label"|"code"||size|size
+            if (line.startsWith("\"") && buttons != null) {
+                Button b = parseButtonLine(line);
+                if (b != null) {
+                    buttons.add(b);
+                }
+            }
+        }
+        addBoard(out, name, cols, rows, buttons);
+    }
+
     /**
-     * Finds the board matching the given name (case-insensitive).
+     * Adds a finished board. ← NEW: boards with no buttons are skipped, and a missing or
+     * bad LAYOUT becomes "7 columns, as many rows as needed" instead of a 0x0 grid.
      */
+    private static void addBoard(@NonNull List<Board> out, @Nullable String name, int cols, int rows,
+                                 @Nullable List<Button> buttons) {
+        if (name == null || buttons == null || buttons.isEmpty()) {
+            return;
+        }
+        if (cols <= 0) {
+            cols = Math.min(DEF_COLS, buttons.size());
+            rows = 0;
+        }
+        if (rows <= 0) {
+            rows = (buttons.size() + cols - 1) / cols;
+        }
+        out.add(new Board(name, cols, rows, buttons));
+    }
+
+    /** The board with this name (case-insensitive), or null. */
     @Nullable
     public static Board findBoard(@NonNull List<Board> boards, @NonNull String name) {
         for (Board b : boards) {
@@ -182,62 +266,102 @@ public final class CommandBoardConfig {
     }
 
     /**
-     * Parses a single button line:
-     * "primary label"|"primary code"|"secondary label"|"secondary code"||primary_size|secondary_size
+     * ← NEW: what fab.ini's "commandboard" setting picks.
+     *   null / "on"  → the first board in the file
+     *   "off"        → null (feature off)
+     *   a name       → that board, or the first board if there's no such name (logged)
+     * Also null if the file has no boards.
      */
     @Nullable
-    private static Button parseButtonLine(@NonNull String line) {
-        List<String> fields = splitPipeFields(line);
-        if (fields.size() < 4) {
+    public static Board choose(@NonNull List<Board> boards, @Nullable String setting) {
+        if (boards.isEmpty()) {
             return null;
         }
-
-        String primaryLabel = fields.get(0);
-        String primaryCode = fields.get(1);
-        String secondaryLabel = fields.get(2);
-        String secondaryCode = fields.get(3);
-        int primarySize = 14;
-        int secondarySize = 10;
-
-        if (fields.size() >= 6) {
-            try { primarySize = Integer.parseInt(fields.get(5).trim()); } catch (NumberFormatException ignored) {}
+        if (setting == null || setting.trim().isEmpty() || setting.trim().equalsIgnoreCase("on")) {
+            return boards.get(0);
         }
-        if (fields.size() >= 7) {
-            try { secondarySize = Integer.parseInt(fields.get(6).trim()); } catch (NumberFormatException ignored) {}
+        if (setting.trim().equalsIgnoreCase("off")) {
+            return null;
         }
+        Board b = findBoard(boards, setting);
+        if (b == null) {
+            FabLogger.warn("CommandBoardConfig: no board [" + setting + "] in " + INI_NAME + "; using [" + boards.get(0).name + "]");
+            return boards.get(0);
+        }
+        return b;
+    }
 
-        return new Button(primaryLabel, primaryCode, secondaryLabel, secondaryCode, primarySize, secondarySize);
+    // ------------------------------------------------------------------
+    // Line parsing
+    // ------------------------------------------------------------------
+
+    /** One button line, or null if it has fewer than 2 fields (no tap code). */
+    @Nullable
+    static Button parseButtonLine(@NonNull String line) {
+        List<String> f = splitPipeFields(line);
+        if (f.size() < 2 || f.get(1).isEmpty()) {   // ← was < 4: a tap-only button ("look"|"look/n") is fine
+            return null;
+        }
+        return new Button(f.get(0), f.get(1),
+                f.size() > 2 ? f.get(2) : "",
+                f.size() > 3 ? f.get(3) : "",
+                size(f, 5, DEF_PRIMARY_SP),
+                size(f, 6, DEF_SECONDARY_SP));
+    }
+
+    /** Field i as a text size in sp, clamped; def if absent, empty or not a number. */
+    private static int size(@NonNull List<String> f, int i, int def) {
+        if (f.size() <= i || f.get(i).isEmpty()) {
+            return def;
+        }
+        try {
+            return Math.max(MIN_SP, Math.min(MAX_SP, Integer.parseInt(f.get(i))));
+        } catch (NumberFormatException e) {
+            return def;
+        }
     }
 
     /**
-     * Splits a pipe-delimited line, respecting quoted strings.
-     * "give"|"give "|"take"|"take "||14|10
-     * → ["give", "give ", "take", "take ", "", "14", "10"]
+     * Splits a pipe-delimited line, respecting quotes.
+     * "give"|"give "|"take"|"take "||14|10 → [give, "give ", take, "take ", "", 14, 10]
+     *
+     * ← CHANGED: each field is trimmed OUTSIDE its quotes only. The old version trimmed after
+     * removing the quotes, so "give " became "give" and tapping give then typing "lamp" sent
+     * "givelamp".
      */
     @NonNull
-    private static List<String> splitPipeFields(@NonNull String line) {
+    static List<String> splitPipeFields(@NonNull String line) {
         List<String> fields = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
+        StringBuilder cur = new StringBuilder();
         boolean inQuotes = false;
-
         for (int i = 0; i < line.length(); i++) {
             char ch = line.charAt(i);
             if (ch == '"') {
                 inQuotes = !inQuotes;
+                cur.append(ch);              // keep quotes for now; unquote() removes them
             } else if (ch == '|' && !inQuotes) {
-                fields.add(current.toString().trim());
-                current.setLength(0);
+                fields.add(unquote(cur.toString()));
+                cur.setLength(0);
             } else {
-                current.append(ch);
+                cur.append(ch);
             }
         }
-        fields.add(current.toString().trim());
+        fields.add(unquote(cur.toString()));
         return fields;
     }
 
-    /** Position of the first ';' or '#', or -1. */
+    /** Trims the raw field, then removes one pair of surrounding quotes, keeping what's inside as is. */
+    @NonNull
+    private static String unquote(@NonNull String raw) {
+        String s = raw.trim();
+        if (s.length() >= 2 && s.charAt(0) == '"' && s.charAt(s.length() - 1) == '"') {
+            return s.substring(1, s.length() - 1);
+        }
+        return s.replace("\"", "");   // unbalanced / no quotes: bare text
+    }
+
+    /** Position of the first ';' or '#' outside quotes, or -1. */
     private static int indexOfComment(@NonNull String line) {
-        // Don't treat # inside quotes as a comment
         boolean inQuotes = false;
         for (int i = 0; i < line.length(); i++) {
             char ch = line.charAt(i);
@@ -249,4 +373,4 @@ public final class CommandBoardConfig {
         }
         return -1;
     }
-}   
+}

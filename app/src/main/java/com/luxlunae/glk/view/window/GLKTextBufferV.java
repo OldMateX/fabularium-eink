@@ -827,12 +827,13 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
      * Show or hide the command board. The board is a sibling view managed
      * by the parent GLKScreen (or a dedicated container).
      */
+    /** ← NEW: double-tap on the story text shows / hides the command board (GLKActivity owns it). */
     private void toggleCommandBoard() {
         GLKActivity act = GLKUtils.getActivityForView(this);
         if (act != null) {
-
+            act.toggleCommandBoard();   // does nothing if commandboard is off / no commandboard.ini
         }
-    }   
+    }
 
     // ------------------------------------------------------------------
     // Tap event handlers (from GestureDetector.OnDoubleTapListener / OnGestureListener)

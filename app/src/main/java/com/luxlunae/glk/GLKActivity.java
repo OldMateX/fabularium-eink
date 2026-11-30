@@ -37,6 +37,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import androidx.appcompat.app.AlertDialog;
+import android.view.Gravity;   // ← NEW: command board overlay
 import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -44,9 +45,11 @@ import android.view.WindowManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;   // ← NEW: command board overlay
 import android.widget.Toast;
 import androidx.preference.PreferenceManager;
 
+import com.luxlunae.fabularium.CommandBoardView;   // ← NEW
 import com.luxlunae.fabularium.FabLogger;
 import com.luxlunae.fabularium.MainActivity;
 import com.luxlunae.fabularium.ThemePrefs;
@@ -78,6 +81,9 @@ public class GLKActivity extends FragmentActivity
     private GLKScreen mScreen;
     @Nullable
     private GLKKeyboardView mKeyboardView;
+    /** ← NEW: verb / direction buttons over the top of the game, or null if off. Toggled by double-tap. */
+    @Nullable
+    private CommandBoardView mCommandBoard;
     @Nullable
     private TextToSpeech mTts;
     // Both of these flags must be true before we start the terp thread
@@ -309,6 +315,7 @@ Intent intent = getIntent();
                 mScreen.setWindowMargins(mModel.mDefaultWindowMarginsPX);
                 mScreen.setBackgroundColor(mModel.mBackgroundColor);
                 mScreen.setResizeCallback(this);
+                setUpCommandBoard();   // ← NEW: after setContentView in every keyboard branch above
 
                 mModel.attachToScreen(mScreen);
                 mModel.attachToFragmentManager(getFragmentManager());
@@ -644,6 +651,40 @@ Intent intent = getIntent();
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // ← NEW: command board
+    // ------------------------------------------------------------------
+
+    /**
+     * Adds the command board as an overlay at the top of the window, if fab.ini /
+     * commandboard.ini give us one (GLKModel.mCommandBoard). addContentView() puts it in
+     * the window's content FrameLayout on top of whatever setContentView() set: the plain
+     * GLKScreen (system keyboard / no keyboard) or glk_display.xml (built-in keyboard).
+     * So it never takes space from, or moves, either keyboard. Starts hidden.
+     */
+    private void setUpCommandBoard() {
+        mCommandBoard = null;
+        if (mModel == null || mModel.mCommandBoard == null) {
+            return;
+        }
+        mCommandBoard = new CommandBoardView(this);
+        mCommandBoard.setBoard(mModel.mCommandBoard);
+        addContentView(mCommandBoard, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+    }
+
+    /**
+     * Shows / hides the command board. Called on a double-tap in a text buffer window.
+     * Returns false if there's no board (setting off or no commandboard.ini).
+     */
+    public boolean toggleCommandBoard() {
+        if (mCommandBoard == null) {
+            return false;
+        }
+        mCommandBoard.toggle();
+        return true;
     }
 
     public boolean sendKeyCodes(@NonNull int[] keyCodes, @Nullable int[] keysSent) {

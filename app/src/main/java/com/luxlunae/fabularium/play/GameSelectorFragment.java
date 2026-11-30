@@ -64,6 +64,7 @@ import com.luxlunae.fabularium.R;
 import com.luxlunae.fabularium.UrlDialogFragment;
 import com.luxlunae.glk.GLKActivity;
 import com.luxlunae.glk.GLKConstants;
+import com.luxlunae.fabularium.CommandBoardConfig;   // ← NEW
 import com.luxlunae.fabularium.CoverSize;
 import com.luxlunae.fabularium.GamePrefs;   // ← NEW: isListView()
 import com.luxlunae.fabularium.EinkCover;
@@ -366,6 +367,9 @@ public class GameSelectorFragment extends Fragment
                                 f = new File(path);
                                 f.delete();
                                 path = GLKConstants.getDir(act, null).concat(CoverSize.INI_NAME);   // also reset cover sizes
+                                f = new File(path);
+                                f.delete();
+                                path = GLKConstants.getDir(act, null).concat(CommandBoardConfig.INI_NAME);   // ← NEW: and the command board
                                 f = new File(path);
                                 f.delete();
                                 ((MainActivity) act).copyCoreAssets();

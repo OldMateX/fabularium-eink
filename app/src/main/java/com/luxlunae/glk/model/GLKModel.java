@@ -39,6 +39,7 @@ import android.util.DisplayMetrics;
 import android.widget.Toast;
 
 import com.luxlunae.fabularium.FontLibrary;   // ← NEW: Story / Fixed-width font settings
+import com.luxlunae.fabularium.CommandBoardConfig;   // ← NEW: command board (commandboard.ini)
 import com.luxlunae.fabularium.PreferencesActivity;
 import com.luxlunae.fabularium.PreferencesActivity.ParcelableSharedPrefs;
 import com.luxlunae.glk.GLKCharsetManager;
@@ -167,6 +168,12 @@ public class GLKModel extends AndroidViewModel {
     public GLKKeyboardMapping[] mKeyboardMappings = null;
     @Nullable
     public String mKeyboardName = null;
+    /** ← NEW: fab.ini "commandboard" setting: null (not set) / "on" = first board, "off" = none, else a board name. */
+    @Nullable
+    public String mCommandBoardName = null;
+    /** ← NEW: the board GLKActivity shows on double-tap, or null = command board off (setting off, or no commandboard.ini). */
+    @Nullable
+    public CommandBoardConfig.Board mCommandBoard = null;
     public String mTerpName;
     public String mTerpLibName;
     public boolean mTerpIsJava = false;
@@ -851,6 +858,20 @@ public class GLKModel extends AndroidViewModel {
             }
         }
 
+        // ← NEW: command board. Done after ALL ini files are read (global fab.ini, then the
+        // game's own .ini), so a game's "commandboard ..." line wins, like "keyboard ...".
+        // Not set at all = on (first board), so existing fab.ini copies get the feature too;
+        // it stays hidden until a double-tap. No commandboard.ini = off.
+        if ("off".equalsIgnoreCase(mCommandBoardName)) {
+            mCommandBoard = null;
+            GLKLogger.debug("Command board turned off.");
+        } else {
+            mCommandBoard = CommandBoardConfig.choose(CommandBoardConfig.parse(getApplicationContext()), mCommandBoardName);
+            if (mCommandBoard == null) {
+                GLKLogger.debug("No command board: " + CommandBoardConfig.INI_NAME + " missing or has no boards.");
+            }
+        }
+
         GLKLogger.flush();
     }
 
@@ -1467,6 +1488,22 @@ public class GLKModel extends AndroidViewModel {
                                         if (setting.length >= 2) {
                                             mKeyboardName = setting[1];
                                             GLKLogger.debug("    Set keyboard to '" + mKeyboardName + "'");
+                                        }
+                                        break;
+                                    case "commandboard":
+                                        // ← NEW: commandboard on | off | <board name>. Same pattern as "keyboard",
+                                        // but board names may contain spaces ("COMMAND 2LINE"), so join the
+                                        // remaining words, stopping at a trailing # comment.
+                                        if (setting.length >= 2) {
+                                            StringBuilder nm = new StringBuilder();
+                                            for (int w = 1; w < setting.length && !setting[w].startsWith("#"); w++) {
+                                                if (nm.length() > 0) nm.append(' ');
+                                                nm.append(setting[w]);
+                                            }
+                                            if (nm.length() > 0) {
+                                                mCommandBoardName = nm.toString();
+                                                GLKLogger.debug("    Set command board to '" + mCommandBoardName + "'");
+                                            }
                                         }
                                         break;
                                     default:

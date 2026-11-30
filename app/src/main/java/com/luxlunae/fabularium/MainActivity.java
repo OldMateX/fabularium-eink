@@ -274,6 +274,7 @@ public class MainActivity extends AppCompatActivity
                     "/adrift/StandardLibrary.amf", GLKConstants.getDir(this, GLKConstants.SUBDIR.LIB_ADRIFT).concat("StandardLibrary.amf"),
                     "/fab.ini", GLKConstants.getDir(this, null).concat("fab.ini"),
                     "/keyboards.ini", GLKConstants.getDir(this, null).concat("keyboards.ini"),
+                    "/" + CommandBoardConfig.INI_NAME, GLKConstants.getDir(this, null).concat(CommandBoardConfig.INI_NAME),   // ← NEW: command board buttons
                     // Copied only if missing, so the user's edits are never overwritten
                     "/" + CoverSize.INI_NAME, GLKConstants.getDir(this, null).concat(CoverSize.INI_NAME)};
 
