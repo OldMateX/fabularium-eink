@@ -1,0 +1,1100 @@
+From 8b1c9a12d9393a25559d8532b4f7ad4801fa9cc8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 10:07:44 +1030
+Subject: [PATCH] Fonts: Story / Fixed-width game fonts (Typography) and
+ optional GUI font (App Appearance)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPkHZQVuMBELVStTvPXJkG
+---
+ .../com/luxlunae/fabularium/FontFileInfo.java | 233 +++++++++++++++
+ .../com/luxlunae/fabularium/FontLibrary.java  | 272 ++++++++++++++++++
+ .../java/com/luxlunae/fabularium/GuiFont.java | 210 ++++++++++++++
+ .../com/luxlunae/fabularium/MainActivity.java |   5 +-
+ .../fabularium/PreferencesActivity.java       |  83 ++++++
+ .../java/com/luxlunae/glk/model/GLKModel.java |  30 +-
+ app/src/main/res/values/arrays.xml            |   5 +
+ app/src/main/res/values/ids.xml               |   2 +
+ app/src/main/res/values/strings.xml           |   5 +
+ app/src/main/res/xml/preferences.xml          |  31 ++
+ 10 files changed, 872 insertions(+), 4 deletions(-)
+ create mode 100644 app/src/main/java/com/luxlunae/fabularium/FontFileInfo.java
+ create mode 100644 app/src/main/java/com/luxlunae/fabularium/FontLibrary.java
+ create mode 100644 app/src/main/java/com/luxlunae/fabularium/GuiFont.java
+
+diff --git a/app/src/main/java/com/luxlunae/fabularium/FontFileInfo.java b/app/src/main/java/com/luxlunae/fabularium/FontFileInfo.java
+new file mode 100644
+index 0000000..0de4ce6
+--- /dev/null
++++ b/app/src/main/java/com/luxlunae/fabularium/FontFileInfo.java
+@@ -0,0 +1,233 @@
++/*
++ * Copyright (C) 2026 OldMateX (Fabularium e-ink fork).
++ *
++ * This file is part of Fabularium.
++ *
++ * Fabularium is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License
++ * as published by the Free Software Foundation; either version 2
++ * of the License, or (at your option) any later version.
++ */
++
++package com.luxlunae.fabularium;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.RandomAccessFile;
++import java.nio.charset.StandardCharsets;
++
++/**
++ * NEW: reads just enough of a .ttf / .otf file to sort it into font families.
++ * Plain Java (no Android classes), so it can be tested on a PC.
++ *
++ * What it reads from the font's own tables (so file names don't matter):
++ *   - family   : 'name' table, name ID 1. This is the "style-linking" family: the
++ *                four files Regular / Bold / Italic / Bold Italic of one font share it,
++ *                while e.g. "Roboto Light" gets its own family. Exactly what we need
++ *                for "full font = regular + bold + italic + bold-italic".
++ *   - bold/italic : 'OS/2' fsSelection, 'head' macStyle, subfamily (ID 2) and full name (ID 4);
++ *                   any one of them saying bold / italic is enough.
++ *   - mono     : 'post' isFixedPitch, or 'OS/2' PANOSE proportion = 9 (monospaced).
++ *
++ * Font collections (.ttc) and anything unreadable return null and are skipped.
++ */
++public final class FontFileInfo {
++
++    /** Style slot of a file inside its family: 0 regular, 1 bold, 2 italic, 3 bold italic. */
++    public static final int REGULAR = 0, BOLD = 1, ITALIC = 2, BOLD_ITALIC = 3;
++
++    @NonNull
++    public final String family;
++    public final int style;        // REGULAR / BOLD / ITALIC / BOLD_ITALIC
++    public final boolean mono;     // fixed-width font
++
++    private FontFileInfo(@NonNull String family, int style, boolean mono) {
++        this.family = family;
++        this.style = style;
++        this.mono = mono;
++    }
++
++    /** Reads a font file on disk. Returns null if it isn't a font we can use. */
++    @Nullable
++    public static FontFileInfo read(@NonNull java.io.File f) {
++        try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
++            return parse(new Src() {
++                @Override
++                public int u8(long pos) throws IOException {
++                    raf.seek(pos);
++                    int b = raf.read();
++                    if (b < 0) throw new IOException("EOF");
++                    return b;
++                }
++
++                @Override
++                public void bytes(long pos, byte[] out) throws IOException {
++                    raf.seek(pos);
++                    raf.readFully(out);
++                }
++            });
++        } catch (IOException | RuntimeException e) {
++            return null;
++        }
++    }
++
++    /** Reads a font from a stream (used for the built-in fonts in assets/). Returns null if unusable. */
++    @Nullable
++    public static FontFileInfo read(@NonNull InputStream in) {
++        try {
++            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
++            byte[] buf = new byte[16384];
++            int n;
++            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
++            final byte[] data = bos.toByteArray();
++            return parse(new Src() {
++                @Override
++                public int u8(long pos) throws IOException {
++                    if (pos < 0 || pos >= data.length) throw new IOException("EOF");
++                    return data[(int) pos] & 0xFF;
++                }
++
++                @Override
++                public void bytes(long pos, byte[] out) throws IOException {
++                    if (pos < 0 || pos + out.length > data.length) throw new IOException("EOF");
++                    System.arraycopy(data, (int) pos, out, 0, out.length);
++                }
++            });
++        } catch (IOException | RuntimeException e) {
++            return null;
++        }
++    }
++
++    // ------------------------------------------------------------------
++    // sfnt parsing
++    // ------------------------------------------------------------------
++
++    /** Random access to the font bytes (file or memory). */
++    private interface Src {
++        int u8(long pos) throws IOException;
++
++        void bytes(long pos, byte[] out) throws IOException;
++    }
++
++    private static int u16(Src s, long p) throws IOException {
++        return (s.u8(p) << 8) | s.u8(p + 1);
++    }
++
++    private static long u32(Src s, long p) throws IOException {
++        return ((long) u16(s, p) << 16) | u16(s, p + 2);
++    }
++
++    @Nullable
++    private static FontFileInfo parse(@NonNull Src s) throws IOException {
++        long tag = u32(s, 0);
++        // 0x00010000 = TrueType, 'OTTO' = CFF OpenType, 'true' = old Apple TrueType. ('ttcf' collections: skipped.)
++        if (tag != 0x00010000L && tag != 0x4F54544FL && tag != 0x74727565L) {
++            return null;
++        }
++        int numTables = u16(s, 4);
++        long name = -1, os2 = -1, head = -1, post = -1;
++        long os2Len = 0;
++        for (int i = 0; i < numTables; i++) {
++            long rec = 12 + 16L * i;
++            long t = u32(s, rec);
++            long off = u32(s, rec + 8);
++            long len = u32(s, rec + 12);
++            if (t == 0x6E616D65L) name = off;                       // 'name'
++            else if (t == 0x4F532F32L) { os2 = off; os2Len = len; } // 'OS/2'
++            else if (t == 0x68656164L) head = off;                  // 'head'
++            else if (t == 0x706F7374L) post = off;                  // 'post'
++        }
++        if (name < 0) {
++            return null;
++        }
++        String family = readName(s, name, 1);
++        if (family == null || family.trim().isEmpty()) {
++            return null;
++        }
++
++        // Bold / italic: a file counts as bold (or italic) if ANY of the three places a font
++        // records it says so. Some fonts fill in only one of them correctly: e.g. the built-in
++        // LinBiolinum_RBI.otf is marked only "Bold" in OS/2, head and its subfamily.
++        boolean bold = false, italic = false;
++        if (os2 >= 0 && os2Len >= 64) {
++            int fsSelection = u16(s, os2 + 62);
++            italic = (fsSelection & 0x01) != 0;
++            bold = (fsSelection & 0x20) != 0;
++        }
++        if (head >= 0) {
++            int macStyle = u16(s, head + 44);
++            bold |= (macStyle & 0x01) != 0;
++            italic |= (macStyle & 0x02) != 0;
++        }
++        // Subfamily (ID 2, e.g. "Bold Italic") and full name (ID 4, e.g. "Linux Biolinum O Bold
++        // Oblique"). The built-in LinBiolinum_RBI.otf is only marked italic in its full name.
++        for (int id = 2; id <= 4; id += 2) {
++            String nm = readName(s, name, id);
++            if (nm != null) {
++                String l = nm.toLowerCase(java.util.Locale.ROOT);
++                bold |= l.contains("bold");
++                italic |= l.contains("italic") || l.contains("oblique");
++            }
++        }
++        int style = bold ? (italic ? BOLD_ITALIC : BOLD) : (italic ? ITALIC : REGULAR);
++
++        boolean mono = false;
++        if (post >= 0) {
++            mono = u32(s, post + 12) != 0;                          // isFixedPitch
++        }
++        if (!mono && os2 >= 0 && os2Len >= 42) {
++            int familyType = s.u8(os2 + 32);                         // PANOSE bFamilyType
++            int proportion = s.u8(os2 + 32 + 3);                     // PANOSE bProportion
++            mono = familyType == 2 && proportion == 9;               // Latin text, monospaced
++        }
++        return new FontFileInfo(family.trim(), style, mono);
++    }
++
++    /**
++     * One string from the 'name' table (ID 1 = family, 2 = subfamily). Preference: Windows
++     * Unicode English (US), then any Windows Unicode, then Unicode platform, then Mac Roman.
++     */
++    @Nullable
++    private static String readName(@NonNull Src s, long name, int wantedId) throws IOException {
++        int count = u16(s, name + 2);
++        long strings = name + u16(s, name + 4);
++        String best = null;
++        int bestScore = -1;
++        for (int i = 0; i < count; i++) {
++            long r = name + 6 + 12L * i;
++            int platform = u16(s, r);
++            int encoding = u16(s, r + 2);
++            int language = u16(s, r + 4);
++            int nameId = u16(s, r + 6);
++            int len = u16(s, r + 8);
++            int off = u16(s, r + 10);
++            if (nameId != wantedId || len == 0) {
++                continue;
++            }
++            int score;
++            boolean utf16;
++            if (platform == 3 && (encoding == 1 || encoding == 0 || encoding == 10)) {
++                score = (language == 0x0409) ? 4 : 3;
++                utf16 = true;
++            } else if (platform == 0) {
++                score = 2;
++                utf16 = true;
++            } else if (platform == 1 && encoding == 0) {
++                score = 1;
++                utf16 = false;
++            } else {
++                continue;
++            }
++            if (score > bestScore) {
++                byte[] b = new byte[len];
++                s.bytes(strings + off, b);
++                best = new String(b, utf16 ? StandardCharsets.UTF_16BE : StandardCharsets.ISO_8859_1);
++                bestScore = score;
++            }
++        }
++        return best;
++    }
++}
+diff --git a/app/src/main/java/com/luxlunae/fabularium/FontLibrary.java b/app/src/main/java/com/luxlunae/fabularium/FontLibrary.java
+new file mode 100644
+index 0000000..1743a55
+--- /dev/null
++++ b/app/src/main/java/com/luxlunae/fabularium/FontLibrary.java
+@@ -0,0 +1,272 @@
++/*
++ * Copyright (C) 2026 OldMateX (Fabularium e-ink fork).
++ *
++ * This file is part of Fabularium.
++ *
++ * Fabularium is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License
++ * as published by the Free Software Foundation; either version 2
++ * of the License, or (at your option) any later version.
++ */
++
++package com.luxlunae.fabularium;
++
++import android.content.Context;
++import android.content.res.AssetManager;
++import android.graphics.Typeface;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++
++import com.luxlunae.glk.GLKConstants;
++
++import java.io.File;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.HashMap;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++
++/**
++ * NEW: the font families the user can pick in Settings, and loading them.
++ *
++ * A "full font" is a family with all four files: Regular, Bold, Italic, Bold Italic.
++ * The list is:
++ *   1. the three fonts built into the app (assets/fonts): Linux Libertine (serif),
++ *      Linux Biolinum (sans), Liberation Mono (fixed width);
++ *   2. every full font found in the Fonts folder (Fabularium/Fonts, or the path set in
++ *      Settings → File management → Fonts path). Families are worked out from each
++ *      file's own internal name (FontFileInfo), so file names don't matter.
++ * Families missing any of the four styles are left out.
++ *
++ * Used by:
++ *   - Settings → Typography → Story font / Fixed-width font (game screens; GLKModel)
++ *   - Settings → App Appearance → GUI font (Fabularium's own screens; GuiFont)
++ */
++public final class FontLibrary {
++
++    // ---- Preference keys and defaults ----
++    /** Typography → Story font: proportional font for game story text. "" = use fab.ini. */
++    public static final String KEY_STORY = "pref_game_story_font";
++    /** Typography → Fixed-width font: status bars, maps, grids. "" = use fab.ini. */
++    public static final String KEY_MONO = "pref_game_mono_font";
++    /** App Appearance → Choose GUI font (off = device font). */
++    public static final String KEY_GUI_ON = "pref_gui_font_enabled";
++    /** App Appearance → GUI font. */
++    public static final String KEY_GUI = "pref_gui_font";
++
++    /** Value meaning "don't override, use the fonts set in fab.ini". */
++    public static final String USE_FAB_INI = "";
++    public static final String DEF_STORY = "Gargoyle Serif";   // Gargoyle's default; must be in the Fonts folder
++    public static final String DEF_MONO = USE_FAB_INI;
++    public static final String DEF_GUI = "Linux Biolinum";     // built in, clean sans
++
++    /** One selectable family. files[] holds asset paths (built-in) or absolute paths (Fonts folder). */
++    public static final class Family {
++        @NonNull
++        public final String name;
++        public final boolean builtIn;
++        public final boolean mono;
++        @NonNull
++        final String[] files = new String[4];   // index = FontFileInfo.REGULAR / BOLD / ITALIC / BOLD_ITALIC
++
++        Family(@NonNull String name, boolean builtIn, boolean mono) {
++            this.name = name;
++            this.builtIn = builtIn;
++            this.mono = mono;
++        }
++
++        boolean isComplete() {
++            for (String f : files) {
++                if (f == null) return false;
++            }
++            return true;
++        }
++    }
++
++    private FontLibrary() {
++    }
++
++    // ------------------------------------------------------------------
++    // Listing
++    // ------------------------------------------------------------------
++
++    private static List<Family> sCache;
++    private static String sCacheKey;
++
++    /** Built-in families first, then the Fonts folder's full families A–Z. Cached until the folder changes. */
++    @NonNull
++    public static synchronized List<Family> families(@NonNull Context c) {
++        File dir = fontsDir(c);
++        File[] files = (dir != null) ? dir.listFiles() : null;
++        StringBuilder key = new StringBuilder(dir != null ? dir.getAbsolutePath() : "-");
++        if (files != null) {
++            for (File f : files) {
++                key.append('|').append(f.getName()).append(':').append(f.lastModified()).append(':').append(f.length());
++            }
++        }
++        if (sCache != null && key.toString().equals(sCacheKey)) {
++            return sCache;
++        }
++
++        List<Family> out = new ArrayList<>(builtIns());
++        Map<String, Family> found = new LinkedHashMap<>();
++        if (files != null) {
++            for (File f : files) {
++                String n = f.getName().toLowerCase(Locale.ROOT);
++                if (!f.isFile() || !(n.endsWith(".ttf") || n.endsWith(".otf"))) {
++                    continue;
++                }
++                FontFileInfo info = FontFileInfo.read(f);
++                if (info == null) {
++                    continue;
++                }
++                Family fam = found.get(info.family);
++                if (fam == null) {
++                    fam = new Family(info.family, false, info.mono);
++                    found.put(info.family, fam);
++                }
++                if (fam.files[info.style] == null) {      // first file wins if a style is duplicated
++                    fam.files[info.style] = f.getAbsolutePath();
++                }
++            }
++        }
++        List<Family> folder = new ArrayList<>();
++        for (Family fam : found.values()) {
++            if (fam.isComplete() && find(out, fam.name) == null) {   // full fonts only; built-in names win
++                folder.add(fam);
++            }
++        }
++        Collections.sort(folder, (a, b) -> a.name.compareToIgnoreCase(b.name));
++        out.addAll(folder);
++
++        sCache = Collections.unmodifiableList(out);
++        sCacheKey = key.toString();
++        return sCache;
++    }
++
++    /** The family with this name, or null if it isn't installed (or isn't a full font). */
++    @Nullable
++    public static Family find(@NonNull Context c, @Nullable String name) {
++        if (name == null || name.isEmpty()) return null;
++        return find(families(c), name);
++    }
++
++    @Nullable
++    private static Family find(@NonNull List<Family> list, @NonNull String name) {
++        for (Family f : list) {
++            if (f.name.equalsIgnoreCase(name)) return f;
++        }
++        return null;
++    }
++
++    @NonNull
++    private static List<Family> builtIns() {
++        List<Family> l = new ArrayList<>();
++        l.add(builtIn("Linux Libertine", false,
++                "fonts/LinLibertine_R.otf", "fonts/LinLibertine_RB.otf", "fonts/LinLibertine_RI.otf", "fonts/LinLibertine_RBI.otf"));
++        l.add(builtIn("Linux Biolinum", false,
++                "fonts/LinBiolinum_R.otf", "fonts/LinBiolinum_RB.otf", "fonts/LinBiolinum_RI.otf", "fonts/LinBiolinum_RBI.otf"));
++        l.add(builtIn("Liberation Mono", true,
++                "fonts/LiberationMono-Regular.ttf", "fonts/LiberationMono-Bold.ttf", "fonts/LiberationMono-Italic.ttf", "fonts/LiberationMono-BoldItalic.ttf"));
++        return l;
++    }
++
++    @NonNull
++    private static Family builtIn(@NonNull String name, boolean mono, String r, String b, String i, String z) {
++        Family f = new Family(name, true, mono);
++        f.files[FontFileInfo.REGULAR] = r;
++        f.files[FontFileInfo.BOLD] = b;
++        f.files[FontFileInfo.ITALIC] = i;
++        f.files[FontFileInfo.BOLD_ITALIC] = z;
++        return f;
++    }
++
++    @Nullable
++    private static File fontsDir(@NonNull Context c) {
++        try {
++            return new File(GLKConstants.getDir(c, GLKConstants.SUBDIR.FONTS));
++        } catch (Exception e) {   // IOException / SecurityException: no storage access
++            return null;
++        }
++    }
++
++    // ------------------------------------------------------------------
++    // Settings lists
++    // ------------------------------------------------------------------
++
++    /**
++     * Names for a Settings drop-down. monoOnly = only fixed-width families (for the
++     * fixed-width font). Only the family name is shown, never "Bold" etc.
++     */
++    @NonNull
++    public static List<String> names(@NonNull Context c, boolean monoOnly) {
++        List<String> l = new ArrayList<>();
++        for (Family f : families(c)) {
++            if (!monoOnly || f.mono) l.add(f.name);
++        }
++        return l;
++    }
++
++    // ------------------------------------------------------------------
++    // Loading
++    // ------------------------------------------------------------------
++
++    private static final Map<String, Typeface[]> sLoaded = new HashMap<>();
++
++    /**
++     * The four typefaces of a family, indexed REGULAR / BOLD / ITALIC / BOLD_ITALIC,
++     * or null if any file can't be loaded. Cached per process.
++     */
++    @Nullable
++    public static synchronized Typeface[] load(@NonNull Context c, @NonNull Family fam) {
++        String key = fam.name + "|" + android.text.TextUtils.join("|", fam.files);   // (String.join needs API 26; minSdk is 19)
++        Typeface[] t = sLoaded.get(key);
++        if (t != null) return t;
++        AssetManager am = c.getAssets();
++        t = new Typeface[4];
++        try {
++            for (int i = 0; i < 4; i++) {
++                t[i] = fam.builtIn ? Typeface.createFromAsset(am, fam.files[i]) : Typeface.createFromFile(fam.files[i]);
++                if (t[i] == null) return null;
++            }
++        } catch (RuntimeException e) {   // missing / corrupt file
++            return null;
++        }
++        sLoaded.put(key, t);
++        return t;
++    }
++
++    /** Convenience: load by family name. Null if not installed or unreadable. */
++    @Nullable
++    public static Typeface[] load(@NonNull Context c, @Nullable String name) {
++        Family f = find(c, name);
++        return (f != null) ? load(c, f) : null;
++    }
++
++    /**
++     * Game screens: the fab.ini font ids to override, e.g. "propr" → Story font Regular,
++     * "monoz" → Fixed-width Bold Italic. Empty if both are set to "Use fab.ini" or the
++     * chosen fonts aren't installed. Used by GLKModel.readConfigFile().
++     */
++    @NonNull
++    public static Map<String, Typeface> gameOverrides(@NonNull Context c, @Nullable String story, @Nullable String mono) {
++        Map<String, Typeface> m = new HashMap<>();
++        put(m, "prop", load(c, story));
++        Family mf = find(c, mono);
++        if (mf != null && mf.mono) {             // fixed-width slot only ever gets a fixed-width font
++            put(m, "mono", load(c, mf));
++        }
++        return m;
++    }
++
++    private static void put(@NonNull Map<String, Typeface> m, @NonNull String prefix, @Nullable Typeface[] t) {
++        if (t == null) return;
++        m.put(prefix + "r", t[FontFileInfo.REGULAR]);
++        m.put(prefix + "b", t[FontFileInfo.BOLD]);
++        m.put(prefix + "i", t[FontFileInfo.ITALIC]);
++        m.put(prefix + "z", t[FontFileInfo.BOLD_ITALIC]);
++    }
++}
+diff --git a/app/src/main/java/com/luxlunae/fabularium/GuiFont.java b/app/src/main/java/com/luxlunae/fabularium/GuiFont.java
+new file mode 100644
+index 0000000..3d36d49
+--- /dev/null
++++ b/app/src/main/java/com/luxlunae/fabularium/GuiFont.java
+@@ -0,0 +1,210 @@
++/*
++ * Copyright (C) 2026 OldMateX (Fabularium e-ink fork).
++ *
++ * This file is part of Fabularium.
++ *
++ * Fabularium is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License
++ * as published by the Free Software Foundation; either version 2
++ * of the License, or (at your option) any later version.
++ */
++
++package com.luxlunae.fabularium;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.graphics.Typeface;
++import android.util.AttributeSet;
++import android.view.LayoutInflater;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewTreeObserver;
++import android.widget.Button;
++import android.widget.CheckBox;
++import android.widget.CheckedTextView;
++import android.widget.EditText;
++import android.widget.RadioButton;
++import android.widget.TextView;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++import androidx.appcompat.app.AppCompatActivity;
++import androidx.appcompat.app.AppCompatDelegate;
++import androidx.preference.PreferenceManager;
++
++/**
++ * NEW: Settings → App Appearance → Choose GUI font / GUI font.
++ *
++ * Off (the default): Fabularium's own screens use the device font, as before.
++ * On: every piece of text in the library screens (toolbar, tabs, Play/Create lists,
++ * menus, Settings, pop-ups) uses the chosen family. Bold / italic text keeps its style,
++ * using the family's real Bold / Italic / Bold Italic files.
++ * Game screens are not touched: they use Typography → Story / Fixed-width font.
++ *
++ * How it reaches everything (no global hacks):
++ *   1. install(activity), called BEFORE super.onCreate(): a LayoutInflater factory
++ *      that sets the font on each text view as it's inflated. Pop-ups, menus and
++ *      Settings sub-screens inflate through copies of the activity's inflater, so they
++ *      get it too. On AppCompat activities the factory hands creation to AppCompat
++ *      first, so tinting etc. is unchanged.
++ *   2. attach(activity), called from onResume(): re-walks the window on every layout,
++ *      for text views made in code rather than inflated (toolbar title, tab labels).
++ * Changing the setting recreates the screens (MainActivity's stamp, PreferencesActivity's
++ * listener), so nothing needs to be "un-applied".
++ */
++public final class GuiFont {
++
++    private GuiFont() {
++    }
++
++    /** The chosen family's four typefaces, or null for "device font" (switch off or font missing). */
++    @Nullable
++    public static Typeface[] current(@NonNull Context c) {
++        SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(c);
++        if (!p.getBoolean(FontLibrary.KEY_GUI_ON, false)) {
++            return null;
++        }
++        return FontLibrary.load(c, p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI));
++    }
++
++    /** Changes whenever the GUI font setting changes (MainActivity recreates itself on a change). */
++    @NonNull
++    public static String stamp(@NonNull Context c) {
++        SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(c);
++        return p.getBoolean(FontLibrary.KEY_GUI_ON, false)
++                ? p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI) : "device";
++    }
++
++    // ------------------------------------------------------------------
++    // 1. Inflater factory
++    // ------------------------------------------------------------------
++
++    /** Call at the top of onCreate(), BEFORE super.onCreate(). Does nothing if the device font is chosen. */
++    public static void install(@NonNull Activity a) {
++        final Typeface[] tf = current(a);
++        if (tf == null) {
++            return;
++        }
++        final AppCompatDelegate delegate = (a instanceof AppCompatActivity) ? ((AppCompatActivity) a).getDelegate() : null;
++        LayoutInflater inflater = a.getLayoutInflater();
++        if (inflater.getFactory2() != null || inflater.getFactory() != null) {
++            return;   // someone got there first: fall back to attach() only
++        }
++        try {
++            inflater.setFactory2(new LayoutInflater.Factory2() {
++                @Override
++                public View onCreateView(@Nullable View parent, @NonNull String name, @NonNull Context context, @NonNull AttributeSet attrs) {
++                    View v = null;
++                    if (delegate != null) {
++                        v = delegate.createView(parent, name, context, attrs);   // AppCompat widgets, as without us
++                    }
++                    if (v == null) {
++                        v = createTextView(name, context, attrs);                // plain framework text widgets
++                    }
++                    if (v instanceof TextView) {
++                        apply((TextView) v, tf);
++                    }
++                    return v;   // null = let the inflater create it as normal (layouts etc.)
++                }
++
++                @Override
++                public View onCreateView(@NonNull String name, @NonNull Context context, @NonNull AttributeSet attrs) {
++                    return onCreateView(null, name, context, attrs);
++                }
++            });
++        } catch (IllegalStateException e) {
++            // factory already set: attach() still covers the activity's own window
++        }
++    }
++
++    /** Framework text widgets we create ourselves so we can set their font. Everything else: null. */
++    @Nullable
++    private static View createTextView(@NonNull String name, @NonNull Context c, @NonNull AttributeSet attrs) {
++        String n = name.startsWith("android.widget.") ? name.substring(15) : name;
++        switch (n) {
++            case "TextView":
++                return new TextView(c, attrs);
++            case "Button":
++                return new Button(c, attrs);
++            case "EditText":
++                return new EditText(c, attrs);
++            case "CheckedTextView":
++                return new CheckedTextView(c, attrs);
++            case "CheckBox":
++                return new CheckBox(c, attrs);
++            case "RadioButton":
++                return new RadioButton(c, attrs);
++            default:
++                return null;
++        }
++    }
++
++    // ------------------------------------------------------------------
++    // 2. Window walker
++    // ------------------------------------------------------------------
++
++    /** Call from onResume(). Safe to call repeatedly: hooks each window once. */
++    public static void attach(@NonNull Activity a) {
++        final Typeface[] tf = current(a);
++        if (tf == null) {
++            return;
++        }
++        final View root = a.getWindow().getDecorView();
++        if (root.getTag(R.id.gui_font_hooked) != null) {
++            return;
++        }
++        root.setTag(R.id.gui_font_hooked, Boolean.TRUE);
++        applyTree(root, tf);
++        root.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
++            @Override
++            public void onGlobalLayout() {
++                applyTree(root, tf);   // new rows / tabs / toolbar title; already-done views are skipped
++            }
++        });
++    }
++
++    private static void applyTree(@NonNull View v, @NonNull Typeface[] tf) {
++        if (v instanceof TextView) {
++            apply((TextView) v, tf);
++        } else if (v instanceof ViewGroup) {
++            ViewGroup g = (ViewGroup) v;
++            for (int i = 0; i < g.getChildCount(); i++) {
++                applyTree(g.getChildAt(i), tf);
++            }
++        }
++    }
++
++    /**
++     * Sets the family's matching style on one text view. Skips views already using one of
++     * our typefaces (so the layout walker settles instead of looping) and monospace views
++     * (e.g. code), which should stay fixed-width.
++     */
++    private static void apply(@NonNull TextView tv, @NonNull Typeface[] tf) {
++        Typeface cur = tv.getTypeface();
++        for (Typeface t : tf) {
++            if (cur == t) return;
++        }
++        if (cur != null && (cur.equals(Typeface.MONOSPACE)
++                || cur.equals(Typeface.create(Typeface.MONOSPACE, cur.getStyle())))) {
++            return;
++        }
++        int style = (cur != null) ? cur.getStyle() : Typeface.NORMAL;
++        int idx;
++        switch (style) {
++            case Typeface.BOLD:
++                idx = FontFileInfo.BOLD;
++                break;
++            case Typeface.ITALIC:
++                idx = FontFileInfo.ITALIC;
++                break;
++            case Typeface.BOLD_ITALIC:
++                idx = FontFileInfo.BOLD_ITALIC;
++                break;
++            default:
++                idx = FontFileInfo.REGULAR;
++                break;
++        }
++        tv.setTypeface(tf[idx]);
++    }
++}
+diff --git a/app/src/main/java/com/luxlunae/fabularium/MainActivity.java b/app/src/main/java/com/luxlunae/fabularium/MainActivity.java
+index cbe5d3e..738fdf6 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/MainActivity.java
++++ b/app/src/main/java/com/luxlunae/fabularium/MainActivity.java
+@@ -109,7 +109,8 @@ public class MainActivity extends AppCompatActivity
+     /** Everything that needs a rebuild of the main screen when it changes. */
+     private String currentStamp() {
+         return ThemePrefs.stamp(this) + "|" + CoverSize.stamp(this)
+-                + "|" + GamePrefs.isListView(this);   // ← NEW: flipping List view redraws the Play tab on return from Settings
++                + "|" + GamePrefs.isListView(this)    // flipping List view redraws the Play tab on return from Settings
++                + "|" + GuiFont.stamp(this);          // ← NEW: so does changing the GUI font
+     }
+ 
+     @Override
+@@ -132,6 +133,7 @@ public class MainActivity extends AppCompatActivity
+             getWindow().setWindowAnimations(0);
+         }
+ 
++        GuiFont.install(this);   // ← NEW: GUI font (if chosen). Must come before super.onCreate().
+         super.onCreate(savedInstanceState);
+         Intent intent = getIntent();
+         setContentView(R.layout.main_layout);
+@@ -179,6 +181,7 @@ public class MainActivity extends AppCompatActivity
+     @Override
+     public void onResume() {
+         super.onResume();
++        GuiFont.attach(this);   // ← NEW: GUI font for text made in code (toolbar title, tabs)
+         // Settings may have changed while we were in the back stack. Rebuild so every
+         // toolbar, popup and dialog picks up the new theme, not just new windows.
+         if (!currentStamp().equals(mThemeStamp)) {
+diff --git a/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java b/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
+index f133bae..16daede 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
++++ b/app/src/main/java/com/luxlunae/fabularium/PreferencesActivity.java
+@@ -19,6 +19,7 @@
+  */
+ package com.luxlunae.fabularium;
+ 
++import androidx.annotation.NonNull;   // ← NEW (font list helpers)
+ import androidx.annotation.Nullable;
+ import android.annotation.SuppressLint;
+ import android.app.Activity;
+@@ -142,6 +143,7 @@ public class PreferencesActivity extends Activity {
+         boolean eink = ThemePrefs.isEInk(this);   // was a local read with default TRUE (everywhere else: false)
+         setTheme(eink ? R.style.Theme_Fabularium_EInk : R.style.Theme_Fabularium);
+ 
++        GuiFont.install(this);   // ← NEW: GUI font (if chosen) for Settings and its pop-ups. Before super.onCreate().
+         super.onCreate(savedInstanceState);
+ 
+         TypedValue tv = new TypedValue();
+@@ -157,6 +159,13 @@ public class PreferencesActivity extends Activity {
+                 .commit();
+     }
+ 
++    // ← NEW: GUI font for anything Settings builds in code rather than inflates
++    @Override
++    protected void onResume() {
++        super.onResume();
++        GuiFont.attach(this);
++    }
++
+     public static ParcelableSharedPrefs getReadOnlyPrefs(Context c) {
+         return new ParcelableSharedPrefs(PreferenceManager.getDefaultSharedPreferences(c));
+     }
+@@ -261,6 +270,71 @@ public class PreferencesActivity extends Activity {
+                 getActivity().recreate();
+                 return true;
+             });
++
++            // ← NEW: font drop-downs. Filled from FontLibrary each time Settings opens, so
++            //   fonts copied into the Fonts folder show up without restarting the app.
++            setUpFontList(FontLibrary.KEY_STORY, false, true);    // Typography → Story font: any full font
++            setUpFontList(FontLibrary.KEY_MONO, true, true);      // Typography → Fixed-width font: fixed-width only
++            setUpFontList(FontLibrary.KEY_GUI, false, false);     // App Appearance → GUI font: any full font
++            // Rebuild Settings with the new GUI font straight away (MainActivity follows via its stamp)
++            Preference.OnPreferenceChangeListener rebuild = (pref, newValue) -> {
++                if (pref instanceof ListPreference) {
++                    ((ListPreference) pref).setValue((String) newValue);   // save first, then recreate reads it
++                    updateFontSummary((ListPreference) pref, pref.getKey().equals(FontLibrary.KEY_GUI)
++                            ? null : getString(R.string.font_use_fab_ini));
++                }
++                getActivity().recreate();
++                return true;
++            };
++            findPreference(FontLibrary.KEY_GUI_ON).setOnPreferenceChangeListener(rebuild);
++            findPreference(FontLibrary.KEY_GUI).setOnPreferenceChangeListener(rebuild);
++        }
++
++        /**
++         * ← NEW: fills one font ListPreference with family names (never "Bold" etc.).
++         * @param monoOnly     list only fixed-width families
++         * @param fabIniChoice add "Use fab.ini fonts" at the top (value "") for the game fonts
++         */
++        private void setUpFontList(@NonNull String key, boolean monoOnly, boolean fabIniChoice) {
++            Preference p = findPreference(key);
++            if (!(p instanceof ListPreference)) {
++                return;
++            }
++            ListPreference lp = (ListPreference) p;
++            java.util.List<String> names = FontLibrary.names(getActivity(), monoOnly);
++            String fabIni = getString(R.string.font_use_fab_ini);
++            java.util.List<String> entries = new java.util.ArrayList<>();
++            java.util.List<String> values = new java.util.ArrayList<>();
++            if (fabIniChoice) {
++                entries.add(fabIni);
++                values.add(FontLibrary.USE_FAB_INI);
++            }
++            entries.addAll(names);
++            values.addAll(names);
++            lp.setEntries(entries.toArray(new CharSequence[0]));
++            lp.setEntryValues(values.toArray(new CharSequence[0]));
++            updateFontSummary(lp, fabIniChoice ? fabIni : null);
++            if (fabIniChoice) {
++                // Game fonts: just update the summary (no rebuild needed; read when a game starts)
++                lp.setOnPreferenceChangeListener((pref, newValue) -> {
++                    ((ListPreference) pref).setValue((String) newValue);
++                    updateFontSummary((ListPreference) pref, fabIni);
++                    return false;   // already saved by setValue()
++                });
++            }
++        }
++
++        /** ← NEW: summary = chosen family, or a note if it isn't in the Fonts folder (then fab.ini / device font is used). */
++        private void updateFontSummary(@NonNull ListPreference lp, @Nullable String fabIniLabel) {
++            String v = lp.getValue();
++            if (v == null || v.isEmpty()) {
++                lp.setSummary(fabIniLabel);
++            } else if (lp.findIndexOfValue(v) < 0) {
++                lp.setSummary(getString(R.string.font_not_found, v,
++                        fabIniLabel != null ? getString(R.string.font_fallback_fab_ini) : getString(R.string.font_fallback_device)));
++            } else {
++                lp.setSummary(v);
++            }
+         }
+ 
+         @Override
+@@ -318,6 +392,15 @@ public class PreferencesActivity extends Activity {
+             }
+             if (preference instanceof ListPreference) {
+                 ListPreference listPreference = (ListPreference) preference;
++                // ← NEW: font lists keep their own summary ("… not in Fonts folder" when the font is missing)
++                if (FontLibrary.KEY_STORY.equals(key) || FontLibrary.KEY_MONO.equals(key)) {
++                    updateFontSummary(listPreference, getString(R.string.font_use_fab_ini));
++                    return;
++                }
++                if (FontLibrary.KEY_GUI.equals(key)) {
++                    updateFontSummary(listPreference, null);
++                    return;
++                }
+                 listPreference.setSummary(listPreference.getEntry());
+                 return;
+             }
+diff --git a/app/src/main/java/com/luxlunae/glk/model/GLKModel.java b/app/src/main/java/com/luxlunae/glk/model/GLKModel.java
+index cc6bf0f..67ea646 100644
+--- a/app/src/main/java/com/luxlunae/glk/model/GLKModel.java
++++ b/app/src/main/java/com/luxlunae/glk/model/GLKModel.java
+@@ -38,6 +38,7 @@ import androidx.annotation.Nullable;
+ import android.util.DisplayMetrics;
+ import android.widget.Toast;
+ 
++import com.luxlunae.fabularium.FontLibrary;   // ← NEW: Story / Fixed-width font settings
+ import com.luxlunae.fabularium.PreferencesActivity;
+ import com.luxlunae.fabularium.PreferencesActivity.ParcelableSharedPrefs;
+ import com.luxlunae.glk.GLKCharsetManager;
+@@ -142,6 +143,12 @@ public class GLKModel extends AndroidViewModel {
+     public float mGraphicsHeightMultiplier;
+     public boolean mUsingHardwareKeyboard;
+     public boolean mUseBuiltinKeyboard;
++    // ← NEW: Settings → Typography → Story font / Fixed-width font (family names; "" = use fab.ini).
++    //   Read in initialise(), applied in readConfigFile() for the global fab.ini. See FontLibrary.
++    @Nullable
++    private String mStoryFontPref;
++    @Nullable
++    private String mMonoFontPref;
+     public boolean mKeyboardOff = false;
+ 
+     @NonNull
+@@ -561,6 +568,8 @@ public class GLKModel extends AndroidViewModel {
+         }
+ 
+         mUseBuiltinKeyboard = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_BUILTIN_KEYBOARD, true);
++        mStoryFontPref = sharedPref.getString(FontLibrary.KEY_STORY, FontLibrary.DEF_STORY);   // ← NEW
++        mMonoFontPref = sharedPref.getString(FontLibrary.KEY_MONO, FontLibrary.DEF_MONO);      // ← NEW
+         mUsingHardwareKeyboard = res.getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS;
+ 
+         // Get the locale
+@@ -799,7 +808,7 @@ public class GLKModel extends AndroidViewModel {
+         try {
+             config = new File(GLKConstants.getDir(getApplicationContext(), null), "fab.ini");
+             if (config.exists()) {
+-                readConfigFile(getApplicationContext(), config, dm, res.getAssets());
++                readConfigFile(getApplicationContext(), config, dm, res.getAssets(), true);   // ← true: Settings fonts beat fab.ini
+             }
+         } catch (@NonNull IOException | SecurityException e) {
+             GLKLogger.warn("Cannot access app directory. Check you have enabled read/write permissions. If you have overridden the default paths, also check Fabularium has read/write access to your specified paths.");
+@@ -819,7 +828,7 @@ public class GLKModel extends AndroidViewModel {
+                     });
+             if (iniFiles != null && iniFiles.length > 0) {
+                 readConfigFile(getApplicationContext(),
+-                        new File(mGameDataPath, iniFiles[0]), dm, res.getAssets());
++                        new File(mGameDataPath, iniFiles[0]), dm, res.getAssets(), false);   // ← false: a game's own .ini can still set its fonts
+             }
+         }
+ 
+@@ -983,7 +992,15 @@ public class GLKModel extends AndroidViewModel {
+     }
+ 
+     @SuppressWarnings("ConstantConditions")
+-    private void readConfigFile(@NonNull Context c, @NonNull File config, @NonNull DisplayMetrics dm, @NonNull AssetManager assetMgr) {
++    /**
++     * @param applyFontPrefs ← NEW: true for the global fab.ini. The Story / Fixed-width fonts chosen
++     *                       in Settings are pre-loaded into the font table and re-applied after any
++     *                       font line, so they win over fab.ini's propfont / monofont / propr… lines.
++     *                       ("Use fab.ini" in Settings = nothing overridden, the old behaviour.)
++     *                       False for a game's own .ini, which keeps the final say for that game.
++     */
++    private void readConfigFile(@NonNull Context c, @NonNull File config, @NonNull DisplayMetrics dm, @NonNull AssetManager assetMgr,
++                                boolean applyFontPrefs) {
+         // Read in the config file
+         GLKLogger.debug("Reading config file at " + config.getAbsolutePath());
+         try {
+@@ -994,6 +1011,11 @@ public class GLKModel extends AndroidViewModel {
+             String[] currentSelector;
+             boolean applyCurrentSelector = true;
+             HashMap<String, Typeface> fonts = new HashMap<>();
++            // ← NEW: Settings fonts ("propr".."propz", "monor".."monoz"); empty if not set / not installed
++            Map<String, Typeface> prefFonts = applyFontPrefs
++                    ? FontLibrary.gameOverrides(c, mStoryFontPref, mMonoFontPref)
++                    : new HashMap<String, Typeface>();
++            fonts.putAll(prefFonts);
+             float propsize = mDefaultFontSizeTextBuf;
+             float monosize = mDefaultFontSizeTextGrid;
+             float tsize;
+@@ -1110,6 +1132,7 @@ public class GLKModel extends AndroidViewModel {
+                                             } catch (RuntimeException e) {
+                                                 GLKLogger.error("    Could not set font '" + setting[1] + "': " + e.getMessage());
+                                             }
++                                            fonts.putAll(prefFonts);   // ← NEW: Settings fonts win over this fab.ini line
+                                         }
+                                         break;
+                                     case "tads-serif":
+@@ -1159,6 +1182,7 @@ public class GLKModel extends AndroidViewModel {
+                                             } catch (RuntimeException e) {
+                                                 GLKLogger.error("    Could not set font '" + setting[1] + "': " + e.getMessage());
+                                             }
++                                            fonts.putAll(prefFonts);   // ← NEW: Settings fonts win over this fab.ini line
+                                         }
+                                         break;
+                                     case "graphics":
+diff --git a/app/src/main/res/values/arrays.xml b/app/src/main/res/values/arrays.xml
+index 706878a..7b92615 100644
+--- a/app/src/main/res/values/arrays.xml
++++ b/app/src/main/res/values/arrays.xml
+@@ -132,4 +132,9 @@
+         <item>large</item>
+     </string-array>
+ 
++    <!-- ← NEW: placeholder for the font ListPreferences in preferences.xml. The real
++         entries are filled in at runtime by PreferencesActivity.setUpFontList(). -->
++    <string-array name="fontPlaceholder">
++        <item>Linux Libertine</item>
++    </string-array>
+ </resources>
+diff --git a/app/src/main/res/values/ids.xml b/app/src/main/res/values/ids.xml
+index d3bd983..7b4c8f0 100644
+--- a/app/src/main/res/values/ids.xml
++++ b/app/src/main/res/values/ids.xml
+@@ -4,4 +4,6 @@
+     <!-- ← NEW: tag key. A TextView carrying this tag (set by GameSelectorFragment in List view) gets its
+          cover on the LEFT instead of on top. Read by AsyncLoaders.coverOnLeft(). -->
+     <item name="cover_left" type="id" />
++    <!-- ← NEW: tag key on a window's root view once GuiFont.attach() has hooked it (so it's hooked only once). -->
++    <item name="gui_font_hooked" type="id" />
+ </resources>   
+\ No newline at end of file
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 31adc44..6f3d0e8 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -85,6 +85,11 @@
+     <string name="progress_spinner_downloading_metadata">Downloading metadata</string>
+     <string name="progress_spinner_reading_files">Reading file(s)</string>
+     <!-- Spinner text for Create E-ink Cover(s); a "(12 / 85)" count is appended during the batch -->
++    <!-- ← NEW: font settings (FontLibrary / GuiFont / PreferencesActivity) -->
++    <string name="font_use_fab_ini">Use fab.ini fonts</string>
++    <string name="font_not_found">%1$s: not in the Fonts folder (needs Regular, Bold, Italic and Bold Italic). Using %2$s.</string>
++    <string name="font_fallback_fab_ini">the fab.ini fonts</string>
++    <string name="font_fallback_device">the device font</string>
+     <string name="progress_spinner_creating_eink_covers">Creating e-ink covers</string>
+ 
+     <string name="glk_exit_prompt">\n\u2014 Game over. Press any key to exit. \u2014</string>
+diff --git a/app/src/main/res/xml/preferences.xml b/app/src/main/res/xml/preferences.xml
+index 5b8e4c1..9862e15 100644
+--- a/app/src/main/res/xml/preferences.xml
++++ b/app/src/main/res/xml/preferences.xml
+@@ -48,6 +48,21 @@
+             android:key="pref_list_view"
+             android:summary="Show games in Play as a list, one per row: cover on the left, the whole title beside it."
+             android:title="List view" />
++        <!-- ← NEW: GUI font. Off = the device font (as before). The list is filled in code
++             (PreferencesActivity.setUpFontList) with the built-in fonts plus every full font
++             in the Fonts folder; entries here are placeholders. See GuiFont.java. -->
++        <SwitchPreference
++            android:defaultValue="false"
++            android:key="pref_gui_font_enabled"
++            android:summary="Use a font of your choice for Fabularium's own screens, menus and pop-ups. Off = the device font."
++            android:title="Choose GUI font" />
++        <ListPreference
++            android:defaultValue="Linux Biolinum"
++            android:dependency="pref_gui_font_enabled"
++            android:entries="@array/fontPlaceholder"
++            android:entryValues="@array/fontPlaceholder"
++            android:key="pref_gui_font"
++            android:title="GUI font" />
+     </PreferenceScreen>
+     <!-- ← NEW sub-menu. Keys are unchanged, so existing on/off values carry over. -->
+     <PreferenceScreen android:title="User Input">
+@@ -71,6 +86,22 @@
+             android:title="Swipe Travel" />
+     </PreferenceScreen>
+     <PreferenceScreen android:title="Typography">
++        <!-- ← NEW: game fonts. Lists are filled in code (PreferencesActivity.setUpFontList) from
++             FontLibrary: built-in fonts + full fonts in the Fonts folder, family names only.
++             "Use fab.ini fonts" = no override. Applied when a game starts (GLKModel).
++             Gargoyle Serif isn't built in: copy its 4 .ttf files into the Fonts folder. -->
++        <ListPreference
++            android:defaultValue="Gargoyle Serif"
++            android:entries="@array/fontPlaceholder"
++            android:entryValues="@array/fontPlaceholder"
++            android:key="pref_game_story_font"
++            android:title="Story font" />
++        <ListPreference
++            android:defaultValue=""
++            android:entries="@array/fontPlaceholder"
++            android:entryValues="@array/fontPlaceholder"
++            android:key="pref_game_mono_font"
++            android:title="Fixed-width font" />
+         <PreferenceCategory android:title="Main Screen">
+             <EditTextPreference
+                 android:defaultValue="10"
+-- 
+2.43.0
+
