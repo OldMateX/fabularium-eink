@@ -126,7 +126,9 @@ public class PreferencesActivity extends Activity {
         super.attachBaseContext(newBase);
         // Plain Activity, so AppCompatDelegate.setDefaultNightMode() never reaches it.
         // Force day/night resources from the Dark mode setting (re-read on every recreate()).
-        applyOverrideConfiguration(ThemePrefs.nightOverride(newBase));
+        android.content.res.Configuration cfg = ThemePrefs.nightOverride(newBase);
+        cfg.fontScale = GuiFont.fontScale(newBase);   // ← NEW: GUI text size (0 at 100% = keep the device's)
+        applyOverrideConfiguration(cfg);              // ← was applyOverrideConfiguration(ThemePrefs.nightOverride(newBase))
     }
 
     // Volume Key Scrolling on the main settings list
@@ -282,11 +284,16 @@ public class PreferencesActivity extends Activity {
                     ((ListPreference) pref).setValue((String) newValue);   // save first, then recreate reads it
                     updateFontSummary((ListPreference) pref, pref.getKey().equals(FontLibrary.KEY_GUI)
                             ? null : getString(R.string.font_use_fab_ini));
+                } else if (pref instanceof android.preference.EditTextPreference) {
+                    // ← NEW: GUI text size: save before recreate() reads it
+                    ((android.preference.EditTextPreference) pref).setText((String) newValue);
                 }
                 getActivity().recreate();
                 return true;
             };
             findPreference(FontLibrary.KEY_GUI_ON).setOnPreferenceChangeListener(rebuild);
+            // ← NEW: GUI text size. Rebuild Settings at the new size (MainActivity follows via its stamp).
+            findPreference(FontLibrary.KEY_GUI_SIZE).setOnPreferenceChangeListener(rebuild);
             findPreference(FontLibrary.KEY_GUI).setOnPreferenceChangeListener(rebuild);
         }
 
@@ -402,6 +409,11 @@ public class PreferencesActivity extends Activity {
                     return;
                 }
                 listPreference.setSummary(listPreference.getEntry());
+                return;
+            }
+            // ← NEW: GUI text size shows as e.g. "120%" (the value actually used, after clamping to 50–200)
+            if (FontLibrary.KEY_GUI_SIZE.equals(key)) {
+                preference.setSummary(getString(R.string.gui_text_size_summary, GuiFont.textSizePercent(getActivity())));
                 return;
             }
             SharedPreferences sharedPrefs = getPreferenceManager().getSharedPreferences();

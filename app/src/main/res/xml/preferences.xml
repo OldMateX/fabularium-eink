@@ -63,6 +63,16 @@
             android:entryValues="@array/fontPlaceholder"
             android:key="pref_gui_font"
             android:title="GUI font" />
+        <!-- ← NEW: GUI text size, set up like Typography's Font Size (type a number). It's a
+             percentage of normal, so headings stay bigger than body text. Works with the device
+             font too (doesn't depend on Choose GUI font). Fabularium's own screens only; game
+             text keeps Typography's sizes. See GuiFont.wrapScale() / fontScale(). -->
+        <EditTextPreference
+            android:defaultValue="100"
+            android:key="pref_gui_text_size"
+            android:numeric="integer"
+            android:dialogMessage="Percent of normal size: 100 = normal, 120 = bigger, 85 = smaller (50 to 200)."
+            android:title="GUI text size (%)" />
     </PreferenceScreen>
     <!-- ← NEW sub-menu. Keys are unchanged, so existing on/off values carry over. -->
     <PreferenceScreen android:title="User Input">
@@ -88,10 +98,12 @@
     <PreferenceScreen android:title="Typography">
         <!-- ← NEW: game fonts. Lists are filled in code (PreferencesActivity.setUpFontList) from
              FontLibrary: built-in fonts + full fonts in the Fonts folder, family names only.
-             "Use fab.ini fonts" = no override. Applied when a game starts (GLKModel).
-             Gargoyle Serif isn't built in: copy its 4 .ttf files into the Fonts folder. -->
+             "Fabularium default" = no override, use fab.ini's fonts (the device serif font for
+             story text and Liberation Mono for fixed width, out of the box). Applied when a
+             game starts (GLKModel). Sizes still come from Font Size in Text Buffer / Text Grid below.
+             ← defaultValue was "Gargoyle Serif" -->
         <ListPreference
-            android:defaultValue="Gargoyle Serif"
+            android:defaultValue=""
             android:entries="@array/fontPlaceholder"
             android:entryValues="@array/fontPlaceholder"
             android:key="pref_game_story_font"

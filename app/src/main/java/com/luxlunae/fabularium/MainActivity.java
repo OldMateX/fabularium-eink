@@ -20,6 +20,7 @@
 package com.luxlunae.fabularium;
 
 import android.Manifest;
+import android.content.Context;   // ← NEW: attachBaseContext (GUI text size)
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
@@ -111,6 +112,13 @@ public class MainActivity extends AppCompatActivity
         return ThemePrefs.stamp(this) + "|" + CoverSize.stamp(this)
                 + "|" + GamePrefs.isListView(this)    // flipping List view redraws the Play tab on return from Settings
                 + "|" + GuiFont.stamp(this);          // ← NEW: so does changing the GUI font
+    }
+
+    // ← NEW: GUI text size (Settings → App Appearance). Scales all text in this screen and
+    //   its pop-ups; 100% passes the context through unchanged. See GuiFont.wrapScale().
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(GuiFont.wrapScale(newBase));
     }
 
     @Override

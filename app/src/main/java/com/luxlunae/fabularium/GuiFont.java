@@ -50,6 +50,8 @@ import androidx.preference.PreferenceManager;
  *      first, so tinting etc. is unchanged.
  *   2. attach(activity), called from onResume(): re-walks the window on every layout,
  *      for text views made in code rather than inflated (toolbar title, tab labels).
+ * GUI text size (NEW): see textSizePercent() / wrapScale() below.
+ *
  * Changing the setting recreates the screens (MainActivity's stamp, PreferencesActivity's
  * listener), so nothing needs to be "un-applied".
  */
@@ -68,12 +70,64 @@ public final class GuiFont {
         return FontLibrary.load(c, p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI));
     }
 
-    /** Changes whenever the GUI font setting changes (MainActivity recreates itself on a change). */
+    /** Changes whenever the GUI font or GUI text size changes (MainActivity recreates itself on a change). */
     @NonNull
     public static String stamp(@NonNull Context c) {
         SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(c);
-        return p.getBoolean(FontLibrary.KEY_GUI_ON, false)
-                ? p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI) : "device";
+        return (p.getBoolean(FontLibrary.KEY_GUI_ON, false)
+                ? p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI) : "device")
+                + "@" + textSizePercent(c);   // ← NEW: size is part of the stamp too
+    }
+
+    // ------------------------------------------------------------------
+    // ← NEW: GUI text size (App Appearance → GUI text size (%))
+    //
+    // Done by scaling Android's own "font size" (Configuration.fontScale) for Fabularium's
+    // library screens only, so every sp-sized text (toolbar, tabs, lists, menus, Settings,
+    // pop-ups) grows or shrinks together and keeps its proportions. Covers, icons, margins
+    // (dp) don't change. It multiplies the device's font size setting rather than replacing it.
+    // GLKActivity (game screen) never calls this, so game text keeps Typography's sizes.
+    // ------------------------------------------------------------------
+
+    /** The GUI text size setting in %, clamped to 50–200. Bad / empty input = 100. */
+    public static int textSizePercent(@NonNull Context c) {
+        String v = PreferenceManager.getDefaultSharedPreferences(c)
+                .getString(FontLibrary.KEY_GUI_SIZE, String.valueOf(FontLibrary.DEF_GUI_SIZE));
+        int pct;
+        try {
+            pct = Integer.parseInt(v.trim());
+        } catch (RuntimeException e) {   // NumberFormatException / null
+            pct = FontLibrary.DEF_GUI_SIZE;
+        }
+        return Math.max(FontLibrary.MIN_GUI_SIZE, Math.min(FontLibrary.MAX_GUI_SIZE, pct));
+    }
+
+    /**
+     * fontScale to use for the library screens, or 0 ("not set": keep the device's) at 100%.
+     * For PreferencesActivity, which already builds an override Configuration.
+     */
+    public static float fontScale(@NonNull Context base) {
+        int pct = textSizePercent(base);
+        if (pct == 100) {
+            return 0f;
+        }
+        return base.getResources().getConfiguration().fontScale * pct / 100f;
+    }
+
+    /**
+     * For MainActivity.attachBaseContext(): the same context with fontScale scaled, or the
+     * context unchanged at 100%. (createConfigurationContext is the AppCompat-safe way; it
+     * doesn't fight AppCompat's own dark-mode handling the way applyOverrideConfiguration can.)
+     */
+    @NonNull
+    public static Context wrapScale(@NonNull Context base) {
+        float scale = fontScale(base);
+        if (scale == 0f) {
+            return base;
+        }
+        android.content.res.Configuration cfg = new android.content.res.Configuration(base.getResources().getConfiguration());
+        cfg.fontScale = scale;
+        return base.createConfigurationContext(cfg);
     }
 
     // ------------------------------------------------------------------

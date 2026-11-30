@@ -57,10 +57,15 @@ public final class FontLibrary {
     /** App Appearance → GUI font. */
     public static final String KEY_GUI = "pref_gui_font";
 
-    /** Value meaning "don't override, use the fonts set in fab.ini". */
+    /** ← NEW: App Appearance → GUI text size, in % of normal (100 = unchanged). Text only; covers etc. keep their size. */
+    public static final String KEY_GUI_SIZE = "pref_gui_text_size";
+    public static final int DEF_GUI_SIZE = 100, MIN_GUI_SIZE = 50, MAX_GUI_SIZE = 200;
+
+    /** Value meaning "don't override, use the fonts set in fab.ini" = Fabularium's default fonts. */
     public static final String USE_FAB_INI = "";
-    public static final String DEF_STORY = "Gargoyle Serif";   // Gargoyle's default; must be in the Fonts folder
-    public static final String DEF_MONO = USE_FAB_INI;
+    public static final String DEF_STORY = USE_FAB_INI;        // ← was "Gargoyle Serif". Now Fabularium's own default: whatever fab.ini sets
+                                                               //   (out of the box: the device's serif font for story text)
+    public static final String DEF_MONO = USE_FAB_INI;         // fab.ini's monofont: Liberation Mono out of the box
     public static final String DEF_GUI = "Linux Biolinum";     // built in, clean sans
 
     /** One selectable family. files[] holds asset paths (built-in) or absolute paths (Fonts folder). */
