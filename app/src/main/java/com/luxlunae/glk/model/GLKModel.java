@@ -178,8 +178,6 @@ public class GLKModel extends AndroidViewModel {
     private boolean mCommandBoardPrefOn = CommandBoardConfig.DEF_ON;
     @NonNull
     private String mCommandBoardPref = CommandBoardConfig.USE_FAB_INI;
-    /** ← NEW: Settings → User Input → Command board text size (%), applied to fields 6 / 7. */
-    public int mCommandBoardTextPct = CommandBoardConfig.DEF_TEXT_SIZE;
     /** ← NEW: why there's no board (shown on double-tap), or null when there is one. */
     @Nullable
     public String mCommandBoardOffReason = null;
@@ -587,8 +585,6 @@ public class GLKModel extends AndroidViewModel {
         mCommandBoardPrefOn = sharedPref.getBoolean(CommandBoardConfig.KEY_ON, CommandBoardConfig.DEF_ON);   // ← NEW
         String cbPref = sharedPref.getString(CommandBoardConfig.KEY_BOARD, CommandBoardConfig.USE_FAB_INI);   // ← NEW
         mCommandBoardPref = (cbPref != null) ? cbPref : CommandBoardConfig.USE_FAB_INI;
-        mCommandBoardTextPct = CommandBoardConfig.textSizePercent(   // ← NEW
-                sharedPref.getString(CommandBoardConfig.KEY_TEXT_SIZE, null));   // ← null = default (×2.0)
         mStoryFontPref = sharedPref.getString(FontLibrary.KEY_STORY, FontLibrary.DEF_STORY);   // ← NEW
         mMonoFontPref = sharedPref.getString(FontLibrary.KEY_MONO, FontLibrary.DEF_MONO);      // ← NEW
         mUsingHardwareKeyboard = res.getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS;

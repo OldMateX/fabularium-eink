@@ -68,23 +68,8 @@ public final class CommandBoardConfig {
     /** Board name, or USE_FAB_INI ("") to use fab.ini's "commandboard" line (out of the box: the first board). */
     public static final String KEY_BOARD = "pref_command_board_name";
     public static final String USE_FAB_INI = "";
-    /**
-     * ← NEW: Settings → User Input → Command board text size, a multiplier ("2.0" = twice the
-     * sizes written in the file). Multiplies fields 6 and 7, so commandboard.ini keeps its
-     * proportions (big verb, small long-press label). Set with TextSizePreference (▼ 2.0 ▲).
-     */
-    public static final String KEY_TEXT_SIZE = "pref_command_board_text_size";
-    public static final float DEF_TEXT_MULT = 2.0f, MIN_TEXT_MULT = 0.5f, MAX_TEXT_MULT = 4.0f;
-    /** The same, as whole-number percentages, for CommandBoardView. */
-    public static final int DEF_TEXT_SIZE = 200;
-
-    /**
-     * ← NEW: the stored setting as a clamped %, e.g. "1.5" → 150. Also reads an old "150"
-     * (percent) setting. Bad / empty input = the default (200).
-     */
-    public static int textSizePercent(@Nullable String v) {
-        return Math.round(100f * Multiplier.parse(v, DEF_TEXT_MULT, MIN_TEXT_MULT, MAX_TEXT_MULT));
-    }
+    // ← removed: KEY_TEXT_SIZE / textSizePercent() (Settings → Command board text size).
+    //   Button text sizes come only from commandboard.ini fields 6 and 7 again.
 
     /** Defaults for fields 6 / 7 and for a board without a LAYOUT line. */
     static final int DEF_PRIMARY_SP = 14, DEF_SECONDARY_SP = 10, DEF_COLS = 7;   // ← NEW: named instead of literals

@@ -679,7 +679,7 @@ Intent intent = getIntent();
             return;
         }
         mCommandBoard = new CommandBoardView(this);
-        mCommandBoard.setBoard(mModel.mCommandBoard, mModel.mCommandBoardTextPct);   // ← CHANGED: text size setting
+        mCommandBoard.setBoard(mModel.mCommandBoard);   // text sizes from commandboard.ini fields 6 / 7
 
         // ← CHANGED: was addContentView(board, TOP), an overlay that covered the top of the
         //   story. Now the board sits ABOVE the game in a column, so showing it shrinks the

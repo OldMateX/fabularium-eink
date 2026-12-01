@@ -74,15 +74,6 @@ public class CommandBoardView extends LinearLayout {
         setPadding(p, p, p, 0);
     }
 
-    /** ← NEW: Settings → Command board text size (%), applied to fields 6 / 7. */
-    private int mTextPct = CommandBoardConfig.DEF_TEXT_SIZE;
-
-    /** ← NEW: builds the board with text at textPct % of the sizes in commandboard.ini. */
-    public void setBoard(@NonNull CommandBoardConfig.Board board, int textPct) {
-        mTextPct = textPct;
-        setBoard(board);
-    }
-
     /** Builds the buttons for a board: board.rows rows of board.cols equal-width cells. */
     public void setBoard(@NonNull CommandBoardConfig.Board board) {
         removeAllViews();
@@ -148,7 +139,7 @@ public class CommandBoardView extends LinearLayout {
         return b;
     }
 
-    /** "give" at field 6's size, then a new line and "take" at field 7's size (sp × the text size %). */
+    /** "give" at field 6's size, then a new line and "take" at field 7's size (sp, straight from commandboard.ini). */
     @NonNull
     private CharSequence label(@NonNull CommandBoardConfig.Button def) {
         SpannableStringBuilder s = new SpannableStringBuilder(def.primaryLabel);
@@ -162,12 +153,11 @@ public class CommandBoardView extends LinearLayout {
     }
 
     /**
-     * ← NEW: a commandboard.ini size (sp) in pixels, times the text size setting.
-     * (Was AbsoluteSizeSpan(size, true), which treats the number as dp, so the device's
-     * font size setting was ignored, and there was no way to scale it.)
+     * A commandboard.ini size (sp) in pixels. ← CHANGED: no multiplier any more; the
+     * numbers in fields 6 / 7 are used as written (e.g. 28|20 for twice the default).
      */
     private int spToPx(int sp) {
-        return Math.round(sp * (mTextPct / 100f) * getResources().getDisplayMetrics().scaledDensity);
+        return Math.round(sp * getResources().getDisplayMetrics().scaledDensity);
     }
 
     /** White with a 1dp black outline; solid black while pressed. No fade between them. */

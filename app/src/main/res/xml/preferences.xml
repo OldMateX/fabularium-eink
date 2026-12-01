@@ -232,18 +232,8 @@
             android:entryValues="@array/fontPlaceholder"
             android:key="pref_command_board_name"
             android:title="Command board layout" />
-        <!-- ← NEW: multiplies the text sizes in commandboard.ini (fields 6 and 7). Key:
-             CommandBoardConfig.KEY_TEXT_SIZE. Applies to the next game you open. -->
-        <!-- ← CHANGED: multiplier with ▼ / ▲ (0.1 steps) or typed in. 1.0 = the sizes written in
-             commandboard.ini, 2.0 = twice as big (0.5 to 4.0). -->
-        <com.luxlunae.fabularium.TextSizePreference
-            android:defaultValue="2.0"
-            android:dependency="pref_command_board"
-            android:dialogTitle="Command board text size"
-            android:key="pref_command_board_text_size"
-            android:title="Command board text size"
-            app:tspMax="4.0"
-            app:tspMin="0.5" />
+        <!-- ← removed "Command board text size": button sizes are set in commandboard.ini
+             (fields 6 and 7) only. -->
     </PreferenceScreen>
     <!-- ← was "Speech-Text conversion". Same settings. -->
     <PreferenceScreen android:title="Read Aloud">
