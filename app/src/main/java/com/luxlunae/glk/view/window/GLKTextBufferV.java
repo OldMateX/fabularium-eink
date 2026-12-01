@@ -907,6 +907,11 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
                 }
                 return true;
             } else {
+                // ← NEW: a tap on the input line (or below the text) opens the system keyboard.
+                //   Tapping a word elsewhere still adds it to the command, as before.
+                if (showKeyboardIfInputLineTapped(arg0)) {
+                    return true;
+                }
                 // No hyperlink: try to insert the tapped word into the input line
                 if (insertWordAt(arg0)) {
                     return true;
@@ -917,6 +922,33 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
             }
         }
         return super.onSingleTapConfirmed(arg0);
+    }
+
+    /**
+     * ← NEW: if the system keyboard is in use, the game is waiting for a command, and the tap
+     * is on the last line (where the prompt and your typing are) or below it: open the
+     * keyboard and return true.
+     *
+     * Tap-to-open had been switched off (onSingleTapUp always consumes the tap, so the first
+     * tap of a double-tap doesn't flash the keyboard; long press toggles it instead). This
+     * runs from onSingleTapConfirmed, i.e. only once Android knows it wasn't a double-tap,
+     * so there's still no flicker. It only ever SHOWS the keyboard, never hides it.
+     */
+    private boolean showKeyboardIfInputLineTapped(@NonNull MotionEvent e) {
+        if (!mShowSystemKeyboard || !mComposing || mLayout == null) {
+            return false;
+        }
+        int y = (int) e.getY() + getScrollY() - mPaddingTop - mVOffset;
+        int lastLine = mLayout.getLineCount() - 1;
+        if (lastLine < 0 || y < mLayout.getLineTop(lastLine)) {
+            return false;   // above the input line: leave it to word insertion
+        }
+        requestFocus();
+        InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.showSoftInput(this, 0);   // 0 = the user asked for it (SHOW_IMPLICIT may be ignored)
+        }
+        return true;
     }
 
     @Override

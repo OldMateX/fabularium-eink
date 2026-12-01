@@ -28,6 +28,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.SharedPreferences;
 import android.graphics.Point;
+import android.graphics.Rect;   // ← NEW: system keyboard resize fallback
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcel;
@@ -40,6 +41,8 @@ import androidx.appcompat.app.AlertDialog;
 import android.view.Gravity;   // ← NEW: command board overlay
 import android.view.KeyEvent;
 import android.view.View;   // ← NEW: command board column
+import android.view.ViewTreeObserver;   // ← NEW: system keyboard resize fallback
+import android.view.WindowInsets;   // ← NEW: system keyboard resize fallback
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -315,6 +318,7 @@ Intent intent = getIntent();
                         }
                         win.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
                         setContentView(mScreen);
+                        installSystemKeyboardResize();   // ← NEW: make sure the keyboard shrinks the game, not covers it
                     }
                 }
                 mScreen.setWindowMargins(mModel.mDefaultWindowMarginsPX);
@@ -701,6 +705,95 @@ Intent intent = getIntent();
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));                                    // game: everything else
         content.addView(column, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    // ------------------------------------------------------------------
+    // ← NEW: system keyboard resize fallback
+    // ------------------------------------------------------------------
+
+    /**
+     * Makes the system keyboard shrink the game area instead of covering the bottom of it.
+     *
+     * The window asks for this already (SOFT_INPUT_ADJUST_RESIZE), but the game uses a
+     * translucent theme (Theme.Fabularium.EInk.Translucent) and Android often doesn't
+     * resize translucent windows for the keyboard, so the keyboard just sat over the story
+     * text and input line. This measures how much of the content area the keyboard covers
+     * and pads the bottom of the content area by that much, so the game (and the command
+     * board column) lay out in the space above it. GLKScreen then gets a smaller size and the
+     * Glk windows are re-arranged (onScreenSizeChanged), just as with the built-in keyboard.
+     *
+     * If Android does resize the window, the content area already ends above the keyboard,
+     * the measured cover is 0, and this does nothing, so it can't shrink things twice.
+     * The padding goes on android.R.id.content, which stays put when setUpCommandBoard()
+     * moves the game into its column.
+     */
+    private void installSystemKeyboardResize() {
+        final View content = findViewById(android.R.id.content);
+        if (content == null) {
+            return;
+        }
+        final Runnable update = new Runnable() {
+            private int mLast = -1;
+
+            @Override
+            public void run() {
+                int cover = keyboardCover(content);
+                if (cover != mLast) {
+                    mLast = cover;
+                    GLKLogger.debug("GLKActivity: system keyboard covers " + cover + "px of the game; padding it");
+                    content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), cover);
+                }
+            }
+        };
+        // Re-check after every layout (the keyboard opening / closing causes one) ...
+        content.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                update.run();
+            }
+        });
+        // ... and whenever the window insets change (Android 11 reports the keyboard this way
+        // even when nothing is re-laid out). Posted so the new insets are in place.
+        content.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                v.post(update);
+                return v.onApplyWindowInsets(insets);   // normal handling unchanged
+            }
+        });
+    }
+
+    /**
+     * How many pixels of {@code content}'s bottom the system keyboard covers (0 if hidden).
+     * Android 11+: the keyboard's own inset. Older: the classic "visible display frame".
+     * Anything under 10% of the window (a navigation bar, rounding) is ignored.
+     */
+    private static int keyboardCover(@NonNull View content) {
+        View root = content.getRootView();
+        int windowH = root.getHeight();
+        if (windowH <= 0) {
+            return 0;
+        }
+        int[] loc = new int[2];
+        content.getLocationInWindow(loc);
+        int contentBottom = loc[1] + content.getHeight();   // padding doesn't move this, so no feedback loop
+
+        int visibleBottom;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsets wi = root.getRootWindowInsets();
+            if (wi == null || !wi.isVisible(WindowInsets.Type.ime())) {
+                return 0;
+            }
+            visibleBottom = windowH - wi.getInsets(WindowInsets.Type.ime()).bottom;
+        } else {
+            Rect r = new Rect();
+            content.getWindowVisibleDisplayFrame(r);   // screen coordinates
+            int[] win = new int[2];
+            root.getLocationOnScreen(win);
+            visibleBottom = r.bottom - win[1];        // → window coordinates
+        }
+        int cover = contentBottom - visibleBottom;
+        return (cover > windowH / 10) ? cover : 0;
     }
 
     /**
