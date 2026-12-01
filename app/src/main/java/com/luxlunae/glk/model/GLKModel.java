@@ -192,6 +192,8 @@ public class GLKModel extends AndroidViewModel {
     public boolean mHScrollbarColorsOverride;
     public float mDefaultLeadingTextBuf;
     public float mDefaultLeadingTextGrid;
+    /** ← NEW: Typography → Letter spacing (em, 0.0–0.3) for text buffer windows. 0 = unchanged. */
+    public float mLetterSpacingTextBuf;
     @Nullable
     public Timer mTimer = null;  // only one timer can be running at any given moment
     public int mRootWinID = GLKConstants.NULL;
@@ -728,6 +730,8 @@ public class GLKModel extends AndroidViewModel {
                 1.2f, "default leading for text buffers", 0.1f, 10f);
         mDefaultLeadingTextGrid = verifyFloat(sharedPref.getString(PreferencesActivity.KEY_PREF_DEFAULT_LEADING_TEXT_GRID, "1.2"),
                 1.2f, "default leading for text grids", 0.1f, 10f);
+        mLetterSpacingTextBuf = verifyFloat(sharedPref.getString(PreferencesActivity.KEY_PREF_LETTER_SPACING_TEXT_BUF, "0.0"),   // ← NEW
+                0f, "letter spacing for text buffers", 0f, 0.3f);
 
         // Allow margins to vary between 0 - 100000 dp. That should be enough for anyone, on any device.
         mDefaultMarginsTextBufPX = new Rect();

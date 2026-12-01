@@ -32,4 +32,13 @@
         <attr name="tspMin" format="float" />
         <attr name="tspMax" format="float" />
     </declare-styleable>
+
+    <!-- ← NEW: SliderPreference (SeekBar dialog). Value range and step, plus the unit shown
+         after the number. Used in xml/preferences.xml as app:sliderMin etc. -->
+    <declare-styleable name="SliderPreference">
+        <attr name="sliderMin" format="float" />
+        <attr name="sliderMax" format="float" />
+        <attr name="sliderStep" format="float" />
+        <attr name="sliderUnit" format="string" />
+    </declare-styleable>
 </resources>

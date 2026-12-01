@@ -98,6 +98,19 @@
             android:key="pref_defaultLeadingBUF"
             android:numeric="decimal"
             android:title="Story line spacing" />
+        <!-- ← NEW: extra space between letters of story text (and your typed input), in em:
+             0.1 em = a tenth of the font size. 0.0 = unchanged. Key:
+             PreferencesActivity.KEY_PREF_LETTER_SPACING_TEXT_BUF; read in GLKModel, applied in
+             GLKTextWindowM. Fixed-width text is left alone so maps and status lines still line up. -->
+        <com.luxlunae.fabularium.SliderPreference
+            android:defaultValue="0.0"
+            android:dialogTitle="Letter spacing"
+            android:key="pref_letterSpacingBUF"
+            android:title="Letter spacing"
+            app:sliderMax="0.3"
+            app:sliderMin="0.0"
+            app:sliderStep="0.01"
+            app:sliderUnit="em" />
         <!-- Fixed-width text: status bars, maps, text grid windows. -->
         <ListPreference
             android:defaultValue=""

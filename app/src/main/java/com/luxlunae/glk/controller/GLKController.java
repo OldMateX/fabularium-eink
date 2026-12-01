@@ -1198,6 +1198,7 @@ public final class GLKController {
                         .setBGColor(m.mBackgroundColor)
                         .setGLKMultipliers(m.mTextBufWidthMultiplier, m.mTextBufHeightMultiplier);
                 builder.setLeadingMultiplier(m.mDefaultLeadingTextBuf)
+                        .setLetterSpacing(m.mLetterSpacingTextBuf)   // ← NEW: Typography → Letter spacing (story windows only)
                         .setCursorWidth(m.mCursorWidthPX)
                         .setSubPixelRendering(m.mSubPixel);
                 newWin = builder.build();
@@ -3721,7 +3722,8 @@ public final class GLKController {
                 if (wintype == GLKConstants.TADS_BANNER_TYPE_TEXT) {
                     builder.setDefaultStyles(m.mDefaultStylesTextBuf)
                             .setGLKMultipliers(m.mTextBufWidthMultiplier, m.mTextBufHeightMultiplier);
-                    builder.setLeadingMultiplier(m.mDefaultLeadingTextBuf);
+                    builder.setLeadingMultiplier(m.mDefaultLeadingTextBuf)
+                            .setLetterSpacing(m.mLetterSpacingTextBuf);   // ← NEW: TADS text banners are prose too
                 } else {
                     builder.setDefaultStyles(m.mDefaultStylesTextGrid)
                             .setGLKMultipliers(m.mTextGridWidthMultiplier, m.mTextGridHeightMultiplier);

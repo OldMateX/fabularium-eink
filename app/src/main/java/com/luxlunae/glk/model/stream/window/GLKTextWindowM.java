@@ -21,6 +21,7 @@ package com.luxlunae.glk.model.stream.window;
 
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.os.Build;   // ← NEW: letter spacing (API 21 check)
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -37,6 +38,8 @@ public abstract class GLKTextWindowM extends GLKNonPairM {
 
     public final TextPaint mBaseTextPaint = new TextPaint();    // default text paint - how text will be rendered in the absence of modifying spans
     public final float mLeadingMult;  //  factor by which to scale the font size to get the default line spacing (optimal is between 1.2 and 1.45)
+    /** ← NEW: extra letter spacing in em (Typography → Letter spacing). 0 = none. Set for text buffers only. */
+    public final float mLetterSpacingEm;
     final int mCursorWidthPX;
     public float mCharWidth;
     public float mCharHeight;
@@ -48,6 +51,7 @@ public abstract class GLKTextWindowM extends GLKNonPairM {
         super(builder);
 
         mLeadingMult = builder.leadingMult;
+        mLetterSpacingEm = builder.letterSpacingEm;   // ← NEW: before setNormalFont() below, which applies it
         mCursorWidthPX = builder.cursorWidthPx;
 
         // Set the default "normal" font
@@ -60,6 +64,14 @@ public abstract class GLKTextWindowM extends GLKNonPairM {
     @CallSuper
     public void setNormalFont(@NonNull GLKStyleSpan s) {
         s.updateDrawState(mBaseTextPaint);
+        // ← NEW: letter spacing goes on the base paint, so it reaches everything drawn in this
+        //   window: story text, your typed input (same layout) and styled runs (each span's
+        //   paint is a copy of this one). Spans with their own spacing (HTML/TADS) still win.
+        //   Set before measuring so the window's width in characters allows for it.
+        //   Only touched when non-zero, so 0.0 leaves rendering exactly as before.
+        if (mLetterSpacingEm > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {   // setLetterSpacing: API 21 (minSdk is 19)
+            mBaseTextPaint.setLetterSpacing(mLetterSpacingEm);
+        }
 
         // Measure window size in terms of "normal" font
         // We set char width using measureText to avoid rounding error -
@@ -144,12 +156,20 @@ public abstract class GLKTextWindowM extends GLKNonPairM {
 
     public static class GLKTextWindowBuilder extends GLKNonPairBuilder {
         private float leadingMult;
+        private float letterSpacingEm;   // ← NEW
         private int cursorWidthPx;
         private boolean mSubPixel;
 
         @NonNull
         public GLKTextWindowBuilder setLeadingMultiplier(float leadingMult) {
             this.leadingMult = leadingMult;
+            return this;
+        }
+
+        /** ← NEW: extra letter spacing in em (0 = none). */
+        @NonNull
+        public GLKTextWindowBuilder setLetterSpacing(float em) {
+            this.letterSpacingEm = em;
             return this;
         }
 

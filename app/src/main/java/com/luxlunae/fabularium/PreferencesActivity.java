@@ -77,6 +77,8 @@ public class PreferencesActivity extends Activity {
     public static final String KEY_PREF_DEFAULT_AUTO_RESIZE_LARGE_IMAGES = "pref_autoResizeLargeImages";
     public static final String KEY_PREF_DEFAULT_LEADING_TEXT_BUF = "pref_defaultLeadingBUF";
     public static final String KEY_PREF_DEFAULT_LEADING_TEXT_GRID = "pref_defaultLeadingGRID";
+    /** ← NEW: Typography → Letter spacing, in em ("0.05"). Story text only (text buffer windows). */
+    public static final String KEY_PREF_LETTER_SPACING_TEXT_BUF = "pref_letterSpacingBUF";
     public static final String KEY_PREF_ENABLE_GRAPHICS = "pref_enableGraphics";
     public static final String KEY_PREF_ENABLE_SOUNDS = "pref_enableSounds";
     public static final String KEY_PREF_ENABLE_HYPERLINKS = "pref_enableHyperlinks";
@@ -274,6 +276,8 @@ public class PreferencesActivity extends Activity {
                     ((ListPreference) pref).setValue((String) newValue);   // save first, then recreate reads it
                     updateFontSummary((ListPreference) pref, pref.getKey().equals(FontLibrary.KEY_GUI)
                             ? getString(R.string.gui_font_device) : getString(R.string.font_use_fab_ini));
+                } else if (pref instanceof SliderPreference) {
+                    ((SliderPreference) pref).setValue((String) newValue);   // ← NEW: letter spacing slider
                 } else if (pref instanceof TextSizePreference) {
                     ((TextSizePreference) pref).setValue((String) newValue);   // ← NEW: ×1.2 dialog: save first, too
                 } else if (pref instanceof android.preference.EditTextPreference) {
@@ -494,7 +498,7 @@ public class PreferencesActivity extends Activity {
             // ← NEW: GUI text size shows as e.g. "120%" (the value actually used, after clamping to 50–200)
             // ← CHANGED: GUI text size and Command board text size are TextSizePreference rows
             //   (▼ ×1.2 ▲), which keep their own "×1.2" summary. (Were "120%" set here.)
-            if (preference instanceof TextSizePreference) {
+            if (preference instanceof TextSizePreference || preference instanceof SliderPreference) {   // ← NEW: slider keeps its own "0.05 em" summary
                 return;
             }
             if (mWrittenSummaries.contains(key)) {
