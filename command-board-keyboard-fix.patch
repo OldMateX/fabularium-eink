@@ -1,0 +1,80 @@
+From 026999cf6ec3fbacc4a854ef70746c0cecbaff9d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 13:30:01 +1030
+Subject: [PATCH] Command board / history: re-sync the system keyboard after
+ changing the input line
+
+Board buttons without /n (e.g. "examine ") and Up/Down history recall changed
+the input line without telling the system keyboard, whose next keypress then
+replaced the line with its stale copy. Restart the IME afterwards, as tapping
+a word in the story already does.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPkHZQVuMBELVStTvPXJkG
+---
+ .../luxlunae/fabularium/CommandBoardView.java |  4 +++-
+ .../java/com/luxlunae/glk/GLKActivity.java    | 19 +++++++++++++++++++
+ .../glk/view/window/GLKTextBufferV.java       |  2 ++
+ 3 files changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/app/src/main/java/com/luxlunae/fabularium/CommandBoardView.java b/app/src/main/java/com/luxlunae/fabularium/CommandBoardView.java
+index 20ec41c..866f675 100644
+--- a/app/src/main/java/com/luxlunae/fabularium/CommandBoardView.java
++++ b/app/src/main/java/com/luxlunae/fabularium/CommandBoardView.java
+@@ -192,7 +192,9 @@ public class CommandBoardView extends LinearLayout {
+         if (sendEnter) {
+             codes[count] = '\n';   // 10 = Return (GLKUtils.translateKeyToGLKCode)
+         }
+-        act.sendKeyCodes(codes, null);   // focused window (the story window while it waits for a command)
++        // ← CHANGED: was act.sendKeyCodes(codes, null). That added the text but didn't tell the
++        //   system keyboard, so typing a noun after "examine " wiped it. This also re-syncs it.
++        act.sendKeyCodesAndSyncIme(codes);   // focused window (the story window while it waits for a command)
+     }
+ 
+     public void show() {
+diff --git a/app/src/main/java/com/luxlunae/glk/GLKActivity.java b/app/src/main/java/com/luxlunae/glk/GLKActivity.java
+index afc2412..f83e86a 100644
+--- a/app/src/main/java/com/luxlunae/glk/GLKActivity.java
++++ b/app/src/main/java/com/luxlunae/glk/GLKActivity.java
+@@ -694,6 +694,25 @@ Intent intent = getIntent();
+         return true;
+     }
+ 
++    /**
++     * ← NEW (command board fix): send codes to the focused window, then make the system
++     * keyboard re-read the input line, the same as tapping a word in the story does.
++     *
++     * Why: the system keyboard keeps its own copy of the line (GLKInputConnection) and,
++     * on every keypress, REPLACES the line with that copy (setInputBuffer). Text added
++     * from outside the keyboard ("examine " from a board button) isn't in its copy, so
++     * the first letter typed afterwards wiped it. Restarting gives the keyboard a fresh
++     * copy that includes the new text. Does nothing when the system keyboard isn't used.
++     */
++    public boolean sendKeyCodesAndSyncIme(@NonNull int[] keyCodes) {
++        GLKWindowV v = (mScreen != null) ? mScreen.getFocusedWindow() : null;
++        boolean ret = sendKeyCodes(keyCodes, null);
++        if (v instanceof GLKTextWindowV) {
++            ((GLKTextWindowV) v).restartSystemIme();   // posted; harmless if the keyboard is hidden
++        }
++        return ret;
++    }
++
+     public boolean sendKeyCodes(@NonNull int[] keyCodes, @Nullable int[] keysSent) {
+         // Returns TRUE if this triggered an event (char, line, debug); FALSE otherwise
+         if (mScreen == null) {
+diff --git a/app/src/main/java/com/luxlunae/glk/view/window/GLKTextBufferV.java b/app/src/main/java/com/luxlunae/glk/view/window/GLKTextBufferV.java
+index ffe77ba..d11b9dd 100644
+--- a/app/src/main/java/com/luxlunae/glk/view/window/GLKTextBufferV.java
++++ b/app/src/main/java/com/luxlunae/glk/view/window/GLKTextBufferV.java
+@@ -241,6 +241,8 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
+                     }
+                 }
+                 len = mModel.mInput.length();
++                restartSystemIme();   // ← NEW (fix): let the system keyboard see the recalled line,
++                                      //   or the next letter typed replaces it (same bug as the board)
+             }
+         } else {
+             // Normal character: append to the input buffer
+-- 
+2.43.0
+
