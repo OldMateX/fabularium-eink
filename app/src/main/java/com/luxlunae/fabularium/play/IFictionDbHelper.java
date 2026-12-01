@@ -52,7 +52,8 @@ public class IFictionDbHelper extends SQLiteOpenHelper implements AsyncProgressF
     static final String[] PROJ_SUMMARY = new String[]{
             IFictionEntry._ID,
             IFictionEntry.COLUMN_NAME_ENTRY_ID,
-            IFictionEntry.COLUMN_NAME_TITLE
+            IFictionEntry.COLUMN_NAME_TITLE,
+            IFictionEntry.COLUMN_NAME_AUTHOR   // ← NEW: column 3, shown under the title in the list / grid
     };
     static final String[] PROJ_ALL = {
             IFictionEntry.COLUMN_NAME_ENTRY_ID,
@@ -245,6 +246,12 @@ public class IFictionDbHelper extends SQLiteOpenHelper implements AsyncProgressF
                     Toast.makeText(fr.getContext(), "Saved metadata (babel says game format is '" + ifr.format + "')", Toast.LENGTH_SHORT).show();
                 }
             }
+            // ← NEW: keep GameData/<game>/info.ini and the database in step. Edits made to the
+            //   file's [metadata] come back into the database; missing keys are filled in.
+            if (metadataInDatabase && GameInfoSync.readBack(c, ifr)) {
+                put(ifr, db);
+            }
+            GameInfoSync.write(c, ifr, false);
             db.close();
         }
     }

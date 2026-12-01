@@ -1,0 +1,214 @@
+/*
+ * Copyright (C) 2026 OldMateX (Fabularium e-ink fork).
+ *
+ * This file is part of Fabularium.
+ *
+ * Fabularium is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ */
+
+package com.luxlunae.glk.model;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * NEW: reads the score, maximum score, turns and rank out of what a game prints, for
+ * the [stats] in GameData/&lt;game&gt;/info.ini (see PlayStats). Two sources:
+ *
+ * 1. The STATUS LINE (the text grid at the top): only LABELLED numbers are read,
+ *      "Score: 25   Moves: 103"     "Score 5/100   Turns: 12"     "Turn 7"
+ *    An unlabelled "25/103" is left alone: in some games that's score/turns, in others
+ *    score/maximum, and guessing wrong would store nonsense.
+ *
+ * 2. The game's reply to SCORE (story text), e.g.
+ *      "You have so far scored 0 out of a possible 30, in 4 turns, giving you the rank of
+ *       a fumbling peasant."                                   (Inform; Savoir-Faire)
+ *      "Your score is 35 (total of 350 points), in 81 moves. This gives you the rank of
+ *       Amateur Adventurer."                                   (Infocom)
+ *      "In 12 moves, you have achieved a score of 5 points out of a possible 100."  (TADS)
+ *    The rank is what follows "rank of" / "title of" / "ranked as", up to the full stop,
+ *    with a leading "a" / "an" dropped ("fumbling peasant"). Turns and rank are only looked
+ *    for in the same line as the score and the line after, so a stray "3 moves" elsewhere
+ *    in the text isn't taken as the turn count.
+ *
+ * Plain Java (no Android classes) so it can be tested on a PC.
+ */
+public final class ScoreParser {
+
+    /** What was found. Fields the text didn't mention are null. */
+    public static final class Result {
+        @Nullable
+        public Integer score;
+        @Nullable
+        public Integer maxScore;
+        @Nullable
+        public Integer turns;
+        @Nullable
+        public String rank;
+        /** The line(s) of the score reply, as printed (null for the status line). */
+        @Nullable
+        public String reply;
+
+        public boolean isEmpty() {
+            return score == null && maxScore == null && turns == null && rank == null;
+        }
+
+        @Override
+        public String toString() {
+            return "score=" + score + " max=" + maxScore + " turns=" + turns + " rank=" + rank;
+        }
+    }
+
+    // --- status line ---------------------------------------------------------
+
+    /** "Score: 25", "Score 5/100", "Score: 5 of 100", "SCORE:-3". */
+    private static final Pattern STATUS_SCORE = Pattern.compile(
+            "(?i)\\bscore\\s*:?\\s*(-?\\d+)(?:\\s*(?:/|of|out\\s+of)\\s*(\\d+))?");
+    /** "Moves: 103", "Turns: 12", "Turn 7", "MOVES:5". */
+    private static final Pattern STATUS_TURNS = Pattern.compile(
+            "(?i)\\b(?:moves?|turns?)\\s*:?\\s*(\\d+)\\b");
+
+    // --- score reply ---------------------------------------------------------
+
+    /**
+     * score and maximum:
+     *   scored 0 out of a possible 30 | score is 35 (total of 350 points) |
+     *   score of 5 points out of a possible 100 | score is 5 of a possible 100 |
+     *   score is 12 out of a maximum of 50 | scored 3 points out of 10
+     */
+    private static final Pattern REPLY_SCORE_MAX = Pattern.compile(
+            "(?i)\\b(?:scored|score\\s+is|score\\s+of|score\\s+was|score\\s*:)\\s*(-?\\d+)\\s*(?:points?)?\\s*,?\\s*\\(?\\s*"
+                    + "(?:out\\s+of|of|total\\s+of)\\s+(?:a\\s+)?(?:possible|maximum(?:\\s+of)?|total\\s+of)?\\s*(\\d+)");
+    /** score only: "Your score is 5." / "You have scored 10 points." */
+    private static final Pattern REPLY_SCORE_ONLY = Pattern.compile(
+            "(?i)\\b(?:your\\s+score\\s+is|you\\s+have\\s+(?:so\\s+far\\s+)?scored|you've\\s+scored|you\\s+scored)\\s+(-?\\d+)\\b");
+    /** "in 4 turns", "in 81 moves", "In 12 moves," "in a total of 9 turns", "1 turn". */
+    private static final Pattern REPLY_TURNS = Pattern.compile(
+            "(?i)\\b(\\d+)\\s+(?:turns?|moves?)\\b");
+    /** "the rank of a fumbling peasant." / "the title of Novice" / "ranked as Expert". */
+    private static final Pattern REPLY_RANK = Pattern.compile(
+            "(?i)\\b(?:rank(?:ing)?|title)\\s+of\\s+([^.!\\n]+)|\\branked\\s+(?:as\\s+)?([^.!\\n]+)");
+
+    private static final int MAX_RANK_LENGTH = 80;   // anything longer is probably not a rank
+
+    private ScoreParser() {
+    }
+
+    /** Score / max / turns from the status line text (rows joined with \n). Never null. */
+    @NonNull
+    public static Result parseStatus(@Nullable String text) {
+        Result r = new Result();
+        if (text == null || text.isEmpty()) {
+            return r;
+        }
+        Matcher m = STATUS_SCORE.matcher(text);
+        if (m.find()) {
+            r.score = toInt(m.group(1));
+            r.maxScore = toInt(m.group(2));
+        }
+        m = STATUS_TURNS.matcher(text);
+        if (m.find()) {
+            r.turns = toInt(m.group(1));
+        }
+        return r;
+    }
+
+    /**
+     * The LAST score reply in a piece of story text, or an empty Result if there isn't one.
+     * (Last, so if the text holds two replies the newer one wins.)
+     */
+    @NonNull
+    public static Result parseReply(@Nullable String text) {
+        Result r = new Result();
+        if (text == null || text.isEmpty()) {
+            return r;
+        }
+
+        // Find the last score mention, with a maximum if possible
+        int at = -1, end = -1;
+        Matcher m = REPLY_SCORE_MAX.matcher(text);
+        while (m.find()) {
+            r.score = toInt(m.group(1));
+            r.maxScore = toInt(m.group(2));
+            at = m.start();
+            end = m.end();
+        }
+        Matcher m2 = REPLY_SCORE_ONLY.matcher(text);
+        while (m2.find()) {
+            if (m2.start() > end) {   // a later score-only sentence beats an earlier one with a maximum
+                r.score = toInt(m2.group(1));
+                r.maxScore = null;
+                at = m2.start();
+                end = m2.end();
+            }
+        }
+        if (at < 0) {
+            return r;   // no score reply
+        }
+
+        // The reply = the line it's in, plus the next line (Infocom puts the rank there)
+        int lineStart = text.lastIndexOf('\n', at) + 1;
+        int lineEnd = text.indexOf('\n', end);
+        if (lineEnd < 0) {
+            lineEnd = text.length();
+        } else {
+            int next = text.indexOf('\n', lineEnd + 1);
+            String nextLine = text.substring(lineEnd + 1, next < 0 ? text.length() : next);
+            if (!nextLine.trim().isEmpty() && REPLY_RANK.matcher(nextLine).find()) {
+                lineEnd = (next < 0) ? text.length() : next;   // only take the next line if it has the rank
+            }
+        }
+        String reply = text.substring(lineStart, lineEnd);
+
+        m = REPLY_TURNS.matcher(reply);
+        if (m.find()) {
+            r.turns = toInt(m.group(1));
+        }
+        m = REPLY_RANK.matcher(reply);
+        if (m.find()) {
+            String rank = (m.group(1) != null) ? m.group(1) : m.group(2);
+            r.rank = cleanRank(rank);
+        }
+        r.reply = reply.replaceAll("\\s+", " ").trim();
+        return r;
+    }
+
+    /** "a fumbling peasant" → "fumbling peasant"; trims quotes / commas; null if empty or too long. */
+    @Nullable
+    static String cleanRank(@Nullable String s) {
+        if (s == null) {
+            return null;
+        }
+        String t = s.replaceAll("\\s+", " ").trim();
+        t = t.replaceAll("^[\"'“‘]+|[\"'”’,;:]+$", "").trim();
+        String lower = t.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("a ")) {
+            t = t.substring(2).trim();
+        } else if (lower.startsWith("an ")) {
+            t = t.substring(3).trim();
+        }
+        if (t.isEmpty() || t.length() > MAX_RANK_LENGTH) {
+            return null;
+        }
+        return t;
+    }
+
+    @Nullable
+    private static Integer toInt(@Nullable String s) {
+        if (s == null) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(s);
+        } catch (NumberFormatException e) {
+            return null;   // absurdly long number
+        }
+    }
+}

@@ -46,6 +46,29 @@ public class GLKTextGridM extends GLKTextWindowM {
     private int mCursorCol, mCursorRow;
     private boolean mIsMouseRequested = false;
 
+    // ← NEW: the characters on the grid, row by row, so PlayStats can read the status line
+    //   ("Score: 5  Moves: 12"). Rebuilt on resize, blanked on clear. Never drawn from.
+    @Nullable
+    private char[] mText;
+    private int mTextCols, mTextRows;
+
+    /** ← NEW: the grid's rows as text (trailing blanks trimmed, rows joined with \n). */
+    @NonNull
+    public String getText() {
+        if (mText == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int r = 0; r < mTextRows; r++) {
+            int end = mTextCols;
+            while (end > 0 && mText[r * mTextCols + end - 1] <= ' ') {
+                end--;
+            }
+            sb.append(mText, r * mTextCols, end).append('\n');
+        }
+        return sb.toString();
+    }
+
     private GLKTextGridM(@NonNull GLKTextGridBuilder builder) {
         super(builder);
     }
@@ -158,6 +181,9 @@ public class GLKTextGridM extends GLKTextWindowM {
             }
             mModifierFlags.add(ModifierFlag.FLAG_CONTENT_CHANGED);
         }
+        if (mText != null) {
+            java.util.Arrays.fill(mText, ' ');   // ← NEW: keep the text copy in step with the grid
+        }
         mCursorCol = 0;
         mCursorRow = 0;
     }
@@ -193,6 +219,13 @@ public class GLKTextGridM extends GLKTextWindowM {
                 mCursorCol = 0;
             } else if (mGridLayout != null) {
                 mGridLayout.putChar((char) ch, mCursorRow, mCursorCol, mCurrentStyle);
+                if (mText == null || mTextCols != mWidthGLK || mTextRows != mHeightGLK) {   // ← NEW: (re)build the text copy
+                    mTextCols = mWidthGLK;
+                    mTextRows = mHeightGLK;
+                    mText = new char[Math.max(0, mTextCols * mTextRows)];
+                    java.util.Arrays.fill(mText, ' ');
+                }
+                mText[mCursorRow * mTextCols + mCursorCol] = (char) ch;   // ← NEW
                 mModifierFlags.add(ModifierFlag.FLAG_CONTENT_CHANGED);
             } else {
                 GLKLogger.warn("GLKTextGridM: dropped a character because grid layout not initialised: " + (char) ch);

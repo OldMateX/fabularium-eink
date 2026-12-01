@@ -136,6 +136,7 @@ public class EditIFictionDialogFragment extends DialogFragment {
                 IFictionDbHelper mDbHelper = new IFictionDbHelper(context);
                 SQLiteDatabase dbWrite = mDbHelper.getWritableDatabase();
                 if (IFictionDbHelper.put(mIfr, dbWrite)) {
+                    GameInfoSync.write(context, mIfr, true);   // ← NEW: the edit goes into info.ini too
                     Toast.makeText(context, "Saved metadata for IFID " + mIfr.ifids[0] + ".", Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(context, "Could not save metadata - failed to write to database.", Toast.LENGTH_SHORT).show();

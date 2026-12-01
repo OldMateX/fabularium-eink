@@ -21,6 +21,11 @@ package com.luxlunae.fabularium.play;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -604,6 +609,13 @@ public class GameSelectorFragment extends Fragment
                             Toast.LENGTH_LONG).show();
                     return true;
                 }
+                // ← NEW: pick up any edits made to GameData/<game>/info.ini before showing Info
+                if (GameInfoSync.readBack(act, ifr)) {
+                    SQLiteDatabase dbWriter = mDbHelper.getWritableDatabase();
+                    IFictionDbHelper.put(ifr, dbWriter);
+                    dbWriter.close();
+                    restartLoader();   // the list / grid shows the new title / author
+                }
                 IFictionDialogFragment d = new IFictionDialogFragment();
                 Bundle b = new Bundle();
                 b.putParcelable(MainActivity.DEFAULT_BITMAP, mDefaultIcon);
@@ -805,6 +817,21 @@ public class GameSelectorFragment extends Fragment
 
     @Override
     public boolean setViewValue(@NonNull View view, @NonNull Cursor cursor, int columnIndex) {
+        if (columnIndex == 3) {
+            // ← NEW: author. Bound after the title (adapter order), so it replaces the plain
+            //   title text with "Title" + new line + smaller "Author". No author → just the title.
+            String title = cursor.getString(2);
+            String author = cursor.getString(3);
+            SpannableStringBuilder sb = new SpannableStringBuilder(title == null ? "" : title);
+            if (author != null && !author.trim().isEmpty()) {
+                int start = sb.length() + 1;
+                sb.append('\n').append(author.trim());
+                sb.setSpan(new RelativeSizeSpan(0.8f), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new StyleSpan(Typeface.ITALIC), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            ((TextView) view).setText(sb);
+            return true;
+        }
         if (columnIndex == 1) {
             Context c = getContext();
             if (c != null && mDefaultIcon != null) {
@@ -899,6 +926,7 @@ public class GameSelectorFragment extends Fragment
                 SQLiteDatabase dbWriter = mDbHelper.getWritableDatabase();
                 IFictionDbHelper.put(ifr, dbWriter);
                 dbWriter.close();
+                GameInfoSync.write(act, ifr, true);   // ← NEW: downloaded metadata goes into info.ini too
                 nDone++;
             }
         }
@@ -943,8 +971,9 @@ public class GameSelectorFragment extends Fragment
         // Set up the grid view
         mAdapter = new SimpleCursorAdapter(act,
                 mListView ? R.layout.game_selector_row : R.layout.game_selector_cell, null,   // ← was always game_selector_cell
-                new String[]{IFictionDbHelper.IFictionEntry.COLUMN_NAME_TITLE, IFictionDbHelper.IFictionEntry.COLUMN_NAME_ENTRY_ID},
-                new int[]{R.id.tvGameInfo, R.id.tvGameInfo}, 0);
+                new String[]{IFictionDbHelper.IFictionEntry.COLUMN_NAME_TITLE, IFictionDbHelper.IFictionEntry.COLUMN_NAME_ENTRY_ID,
+                        IFictionDbHelper.IFictionEntry.COLUMN_NAME_AUTHOR},   // ← NEW: author (bound last, see setViewValue)
+                new int[]{R.id.tvGameInfo, R.id.tvGameInfo, R.id.tvGameInfo}, 0);
         mAdapter.setViewBinder(this);
         mGridView.setAdapter(mAdapter);
         mGridView.setOnItemClickListener(this);

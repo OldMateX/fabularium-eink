@@ -119,6 +119,9 @@ public class GLKModel extends AndroidViewModel {
     public String mGameName;
     public String mGameExt;
     public String mGameDataPath;
+    /** ← NEW: play time / turns / score / rank, saved to GameData/&lt;game&gt;/info.ini. Null if there's no game data folder. */
+    @Nullable
+    private PlayStats mPlayStats;
     public String mGameFormat;
     public String mTerpLog;
     public GLKController.TerpType mTerpID;
@@ -820,6 +823,12 @@ public class GLKModel extends AndroidViewModel {
                         Toast.LENGTH_LONG).show();
                 return;
             }
+        }
+
+        // ← NEW: start keeping this game's stats (info.ini in its GameData folder)
+        if (mGameDataPath != null) {
+            mPlayStats = new PlayStats(new File(mGameDataPath, GameInfoFile.FILE_NAME), mGameName);
+            mPlayStats.countNewSession();
         }
 
         // Now read in configuration file overrides for these settings, if any
@@ -1553,6 +1562,48 @@ public class GLKModel extends AndroidViewModel {
             // shouldn't get here, as we already tested for existence above!
         } catch (IOException e) {
             GLKLogger.error("readConfigFile: IO exception on reading config file: " + e.getMessage());
+        }
+    }
+
+    /** ← NEW: the game screen is showing: play time runs. */
+    public void statsResume() {
+        if (mPlayStats != null) {
+            mPlayStats.start(android.os.SystemClock.elapsedRealtime());
+        }
+    }
+
+    /** ← NEW: the game screen left the foreground: add the time and save. */
+    public void statsPause() {
+        if (mPlayStats != null) {
+            mPlayStats.stop(android.os.SystemClock.elapsedRealtime(), System.currentTimeMillis());
+        }
+    }
+
+    /**
+     * ← NEW: called each time the game stops to wait for the player (glk_select). Reads the
+     * status line (text grids) and whatever story text was printed since last time, and
+     * hands them to PlayStats. Cheap: a few hundred characters.
+     */
+    public void trackStats() {
+        if (mPlayStats == null) {
+            return;
+        }
+        try {
+            StringBuilder status = new StringBuilder();
+            StringBuilder story = new StringBuilder();
+            for (GLKWindowM w = mStreamMgr.getNextWindow(null); w != null; w = mStreamMgr.getNextWindow(w)) {
+                if (w instanceof com.luxlunae.glk.model.stream.window.GLKTextGridM) {
+                    status.append(((com.luxlunae.glk.model.stream.window.GLKTextGridM) w).getText());
+                } else if (w instanceof com.luxlunae.glk.model.stream.window.GLKTextBufferM) {
+                    story.append(((com.luxlunae.glk.model.stream.window.GLKTextBufferM) w).takeRecentText());
+                }
+            }
+            long now = android.os.SystemClock.elapsedRealtime();
+            long wall = System.currentTimeMillis();
+            mPlayStats.onStatusText(status.toString(), now, wall);
+            mPlayStats.onStoryText(story.toString(), now, wall);
+        } catch (RuntimeException e) {
+            GLKLogger.warn("GLKModel: couldn't update play stats: " + e);   // stats must never break the game
         }
     }
 

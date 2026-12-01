@@ -25,7 +25,8 @@
      GameSelectorFragment tags these rows with R.id.cover_left, which tells AsyncLoaders
      to put the cover on the left. (Done in code, not with a <tag> element here, because
      <tag> in layouts needs Android 5+ and minSdk is 19.)
-     Compare game_selector_cell.xml (grid: cover on top, 3 title lines). -->
+     The author is added under the title in smaller italics by GameSelectorFragment.setViewValue (NEW).
+     Compare game_selector_cell.xml (grid: cover on top, 3 title lines + author). -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tvGameInfo"
     android:layout_width="match_parent"

@@ -2853,6 +2853,7 @@ public final class GLKController {
         // We only exit once we have received a requested event or the timer event
         boolean done = false;
         try {
+            m.trackStats();   // ← NEW: the game is waiting for the player: record score / turns / rank
             while (!done) {
                 m.updateView();
 

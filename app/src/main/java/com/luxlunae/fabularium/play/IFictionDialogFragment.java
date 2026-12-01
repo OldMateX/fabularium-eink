@@ -81,6 +81,7 @@ public class IFictionDialogFragment extends DialogFragment {
         SpannableStringBuilder sb = new SpannableStringBuilder();
         sb.append("\n");
         IFictionRecord.createFormattedString(mIfr, sb);
+        GameInfoSync.appendStats(context, mIfr, sb);   // ← NEW: play time, turns, score, rank (if played)
         sb.append("\n\n");
         tv.setText(sb);
 

@@ -413,6 +413,9 @@ Intent intent = getIntent();
             GLKLogger.debug("GLKActivity: onResume()");
         }
         GLKLogger.flush();
+        if (mModel != null) {
+            mModel.statsResume();   // ← NEW: play time runs while the game is showing
+        }
         super.onResume();
     }
 
@@ -457,6 +460,9 @@ Intent intent = getIntent();
             }
         }
         GLKLogger.flush();
+        if (mModel != null) {
+            mModel.statsPause();   // ← NEW: add the time played and save info.ini
+        }
         super.onPause();
     }
 

@@ -65,6 +65,26 @@ public class GLKTextBufferM extends GLKTextWindowM {
     public boolean mIs32Bit;
     private int mHyperlinkValue = GLKConstants.NULL;
 
+    // ← NEW: plain text printed since the last takeRecentText(), for PlayStats (the reply to
+    //   "score"). Capped so a long session can't grow it without limit.
+    private final StringBuilder mRecentText = new StringBuilder();
+    private static final int RECENT_TEXT_MAX = 6000;
+
+    /** ← NEW: the plain text printed since the last call (then forgets it). */
+    @NonNull
+    public synchronized String takeRecentText() {
+        String s = mRecentText.toString();
+        mRecentText.setLength(0);
+        return s;
+    }
+
+    private synchronized void noteRecent(@NonNull CharSequence s) {
+        mRecentText.append(s);
+        if (mRecentText.length() > RECENT_TEXT_MAX) {
+            mRecentText.delete(0, mRecentText.length() - RECENT_TEXT_MAX);
+        }
+    }
+
     // OUTPUT
     @NonNull
     private WatchableStringBuilder mOutputBuffer = new WatchableStringBuilder();
@@ -293,6 +313,7 @@ public class GLKTextBufferM extends GLKTextWindowM {
                 s = prettify(s);
             }
             mOutputBuffer.append(s);
+            noteRecent(s);   // ← NEW
         }
     }
 
@@ -313,6 +334,7 @@ public class GLKTextBufferM extends GLKTextWindowM {
             }
             if (ch > 0) {
                 mOutputBuffer.append((char) ch);
+                noteRecent(String.valueOf((char) ch));   // ← NEW
             }
         }
     }
