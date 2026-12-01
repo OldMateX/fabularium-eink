@@ -231,6 +231,15 @@
             android:entryValues="@array/fontPlaceholder"
             android:key="pref_command_board_name"
             android:title="Command board layout" />
+        <!-- ← NEW: multiplies the text sizes in commandboard.ini (fields 6 and 7). Key:
+             CommandBoardConfig.KEY_TEXT_SIZE. Applies to the next game you open. -->
+        <EditTextPreference
+            android:defaultValue="200"
+            android:dependency="pref_command_board"
+            android:key="pref_command_board_text_size"
+            android:numeric="integer"
+            android:dialogMessage="Percent of the sizes in commandboard.ini: 100 = as written, 200 = twice as big (50 to 400)."
+            android:title="Command board text size (%)" />
     </PreferenceScreen>
     <!-- ← was "Speech-Text conversion". Same settings. -->
     <PreferenceScreen android:title="Read Aloud">

@@ -484,6 +484,11 @@ public class PreferencesActivity extends Activity {
                 return;
             }
             // ← NEW: GUI text size shows as e.g. "120%" (the value actually used, after clamping to 50–200)
+            if (CommandBoardConfig.KEY_TEXT_SIZE.equals(key)) {   // ← NEW: e.g. "200%" (after clamping to 50–400)
+                preference.setSummary(getString(R.string.gui_text_size_summary, CommandBoardConfig.textSizePercent(
+                        preference.getSharedPreferences().getString(key, String.valueOf(CommandBoardConfig.DEF_TEXT_SIZE)))));
+                return;
+            }
             if (FontLibrary.KEY_GUI_SIZE.equals(key)) {
                 preference.setSummary(getString(R.string.gui_text_size_summary, GuiFont.textSizePercent(getActivity())));
                 return;

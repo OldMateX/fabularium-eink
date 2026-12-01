@@ -39,13 +39,15 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.appcompat.app.AlertDialog;
 import android.view.Gravity;   // ← NEW: command board overlay
 import android.view.KeyEvent;
+import android.view.View;   // ← NEW: command board column
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.FrameLayout;   // ← NEW: command board overlay
+import android.widget.FrameLayout;   // ← NEW: command board
+import android.widget.LinearLayout;   // ← NEW: command board column (board above the game)
 import android.widget.Toast;
 import androidx.preference.PreferenceManager;
 
@@ -673,9 +675,32 @@ Intent intent = getIntent();
             return;
         }
         mCommandBoard = new CommandBoardView(this);
-        mCommandBoard.setBoard(mModel.mCommandBoard);
-        addContentView(mCommandBoard, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        mCommandBoard.setBoard(mModel.mCommandBoard, mModel.mCommandBoardTextPct);   // ← CHANGED: text size setting
+
+        // ← CHANGED: was addContentView(board, TOP), an overlay that covered the top of the
+        //   story. Now the board sits ABOVE the game in a column, so showing it shrinks the
+        //   game area, the same as a keyboard does: GLKScreen gets a smaller size, the resize
+        //   callback (onScreenSizeChanged) re-lays out the Glk windows, and no text is hidden.
+        //   Whatever setContentView() put in (the bare GLKScreen, or glk_display.xml with the
+        //   built-in keyboard under it) moves into the column unchanged, so both keyboards
+        //   keep working as before.
+        ViewGroup content = findViewById(android.R.id.content);
+        if (content == null || content.getChildCount() != 1) {
+            // unexpected window structure: fall back to the old overlay rather than lose the board
+            addContentView(mCommandBoard, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+            return;
+        }
+        View game = content.getChildAt(0);
+        content.removeView(game);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.addView(mCommandBoard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));      // board: its own height (0 while hidden)
+        column.addView(game, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));                                    // game: everything else
+        content.addView(column, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     /**

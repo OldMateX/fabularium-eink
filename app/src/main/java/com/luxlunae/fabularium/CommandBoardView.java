@@ -74,6 +74,15 @@ public class CommandBoardView extends LinearLayout {
         setPadding(p, p, p, 0);
     }
 
+    /** ← NEW: Settings → Command board text size (%), applied to fields 6 / 7. */
+    private int mTextPct = CommandBoardConfig.DEF_TEXT_SIZE;
+
+    /** ← NEW: builds the board with text at textPct % of the sizes in commandboard.ini. */
+    public void setBoard(@NonNull CommandBoardConfig.Board board, int textPct) {
+        mTextPct = textPct;
+        setBoard(board);
+    }
+
     /** Builds the buttons for a board: board.rows rows of board.cols equal-width cells. */
     public void setBoard(@NonNull CommandBoardConfig.Board board) {
         removeAllViews();
@@ -139,17 +148,26 @@ public class CommandBoardView extends LinearLayout {
         return b;
     }
 
-    /** "give" at field 6's size, then a new line and "take" at field 7's size (sizes in sp). */
+    /** "give" at field 6's size, then a new line and "take" at field 7's size (sp × the text size %). */
     @NonNull
-    private static CharSequence label(@NonNull CommandBoardConfig.Button def) {
+    private CharSequence label(@NonNull CommandBoardConfig.Button def) {
         SpannableStringBuilder s = new SpannableStringBuilder(def.primaryLabel);
-        s.setSpan(new AbsoluteSizeSpan(def.primarySizeSp, true), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new AbsoluteSizeSpan(spToPx(def.primarySizeSp)), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (!def.secondaryLabel.isEmpty()) {
             int start = s.length();
             s.append('\n').append(def.secondaryLabel);
-            s.setSpan(new AbsoluteSizeSpan(def.secondarySizeSp, true), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new AbsoluteSizeSpan(spToPx(def.secondarySizeSp)), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return s;
+    }
+
+    /**
+     * ← NEW: a commandboard.ini size (sp) in pixels, times the text size setting.
+     * (Was AbsoluteSizeSpan(size, true), which treats the number as dp, so the device's
+     * font size setting was ignored, and there was no way to scale it.)
+     */
+    private int spToPx(int sp) {
+        return Math.round(sp * (mTextPct / 100f) * getResources().getDisplayMetrics().scaledDensity);
     }
 
     /** White with a 1dp black outline; solid black while pressed. No fade between them. */

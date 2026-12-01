@@ -68,6 +68,24 @@ public final class CommandBoardConfig {
     /** Board name, or USE_FAB_INI ("") to use fab.ini's "commandboard" line (out of the box: the first board). */
     public static final String KEY_BOARD = "pref_command_board_name";
     public static final String USE_FAB_INI = "";
+    /**
+     * ← NEW: Settings → User Input → Command board text size (%). Multiplies fields 6 and 7, so
+     * commandboard.ini keeps its proportions (big verb, small long-press label). 200 = twice
+     * the sizes written in the file.
+     */
+    public static final String KEY_TEXT_SIZE = "pref_command_board_text_size";
+    public static final int DEF_TEXT_SIZE = 200, MIN_TEXT_SIZE = 50, MAX_TEXT_SIZE = 400;
+
+    /** ← NEW: a text size setting as a clamped %. Bad / empty input = the default. */
+    public static int textSizePercent(@Nullable String v) {
+        int pct;
+        try {
+            pct = Integer.parseInt(v == null ? "" : v.trim());
+        } catch (NumberFormatException e) {
+            pct = DEF_TEXT_SIZE;
+        }
+        return Math.max(MIN_TEXT_SIZE, Math.min(MAX_TEXT_SIZE, pct));
+    }
 
     /** Defaults for fields 6 / 7 and for a board without a LAYOUT line. */
     static final int DEF_PRIMARY_SP = 14, DEF_SECONDARY_SP = 10, DEF_COLS = 7;   // ← NEW: named instead of literals
