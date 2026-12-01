@@ -93,7 +93,8 @@
     <string name="font_not_found">%1$s: not in the Fonts folder (needs Regular, Bold, Italic and Bold Italic). Using %2$s.</string>
     <string name="font_fallback_fab_ini">the Fabularium default</string>   <!-- ← was "the fab.ini fonts" -->
     <string name="font_fallback_device">the device font</string>
-    <string name="gui_text_size_summary">%1$d%%</string>   <!-- ← NEW: GUI text size summary, e.g. "120%" -->
+    <!-- ← removed gui_text_size_summary ("120%"): sizes are now multipliers, shown "×1.2" by TextSizePreference -->
+    <string name="gui_font_device">Device font</string>   <!-- ← NEW: first entry of App Appearance → GUI font (replaces the "Choose GUI font" switch) -->
     <string name="progress_spinner_creating_eink_covers">Creating e-ink covers</string>
 
     <string name="glk_exit_prompt">\n\u2014 Game over. Press any key to exit. \u2014</string>

@@ -52,21 +52,32 @@ public final class FontLibrary {
     public static final String KEY_STORY = "pref_game_story_font";
     /** Typography → Fixed-width font: status bars, maps, grids. "" = use fab.ini. */
     public static final String KEY_MONO = "pref_game_mono_font";
-    /** App Appearance → Choose GUI font (off = device font). */
+    /**
+     * OLD switch "Choose GUI font". ← No longer in Settings: the GUI font list now has
+     * "Device font" at the top instead. Only read once, by GuiFont.migrate(), so someone who
+     * had the switch off keeps the device font.
+     */
     public static final String KEY_GUI_ON = "pref_gui_font_enabled";
-    /** App Appearance → GUI font. */
+    /** App Appearance → GUI font. "" (DEVICE_FONT) = the device font. */
     public static final String KEY_GUI = "pref_gui_font";
+    /** ← NEW: GUI font value meaning "the device font" (the list's first entry). */
+    public static final String DEVICE_FONT = "";
 
-    /** ← NEW: App Appearance → GUI text size, in % of normal (100 = unchanged). Text only; covers etc. keep their size. */
+    /**
+     * App Appearance → GUI text size, as a multiplier: "1.2" = 1.2 × normal.
+     * ← was a whole-number percentage (100 = normal); old values are still read (Multiplier.parse).
+     * Text only; covers etc. keep their size.
+     */
     public static final String KEY_GUI_SIZE = "pref_gui_text_size";
-    public static final int DEF_GUI_SIZE = 100, MIN_GUI_SIZE = 50, MAX_GUI_SIZE = 200;
+    public static final float DEF_GUI_SIZE = 1.0f, MIN_GUI_SIZE = 0.5f, MAX_GUI_SIZE = 2.0f;   // ← were 100 / 50 / 200 (%)
 
     /** Value meaning "don't override, use the fonts set in fab.ini" = Fabularium's default fonts. */
     public static final String USE_FAB_INI = "";
     public static final String DEF_STORY = USE_FAB_INI;        // ← was "Gargoyle Serif". Now Fabularium's own default: whatever fab.ini sets
                                                                //   (out of the box: the device's serif font for story text)
     public static final String DEF_MONO = USE_FAB_INI;         // fab.ini's monofont: Liberation Mono out of the box
-    public static final String DEF_GUI = "Linux Biolinum";     // built in, clean sans
+    public static final String DEF_GUI = DEVICE_FONT;          // ← was "Linux Biolinum" (only used when the switch was on).
+                                                               //   Now the device font until you pick one.
 
     /** One selectable family. files[] holds asset paths (built-in) or absolute paths (Fonts folder). */
     public static final class Family {

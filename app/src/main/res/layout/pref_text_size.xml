@@ -1,37 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- ← NEW (finished from your draft): the dialog for TextSizePreference, used by
+     Settings → App Appearance → GUI text size and User Input → Command board text size.
+       ▼  [ 1.2 ]  ▲
+     ▼ / ▲ step 0.1 (Multiplier.STEP); the box can also be typed in (1.25 is fine).
+     E-ink: TextViews rather than Buttons so no Material ripple / shadow applies; outlined,
+     inverted while pressed (drawable/stepper_button.xml, color/stepper_button_text.xml,
+     with -night copies). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
     android:gravity="center_vertical"
+    android:orientation="horizontal"
     android:padding="16dp">
 
-    <Button
+    <!-- ← was a "−" Button -->
+    <TextView
         android:id="@+id/btn_minus"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:text="−"
-        android:textSize="24sp"
-        android:minWidth="48dp"
-        android:minHeight="48dp" />
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/stepper_button"
+        android:clickable="true"
+        android:contentDescription="Smaller"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="▼"
+        android:textColor="@color/stepper_button_text"
+        android:textSize="24sp" />
 
     <EditText
         android:id="@+id/et_value"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
         android:layout_weight="1"
         android:gravity="center"
+        android:importantForAutofill="no"
         android:inputType="numberDecimal"
-        android:textSize="18sp"
-        android:importantForAutofill="no" />
+        android:maxLength="5"
+        android:selectAllOnFocus="true"
+        android:textSize="24sp" />
 
-    <Button
+    <!-- ← was a "+" Button -->
+    <TextView
         android:id="@+id/btn_plus"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:text="+"
-        android:textSize="24sp"
-        android:minWidth="48dp"
-        android:minHeight="48dp" />
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/stepper_button"
+        android:clickable="true"
+        android:contentDescription="Bigger"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="▲"
+        android:textColor="@color/stepper_button_text"
+        android:textSize="24sp" />
 
-</LinearLayout>   
+</LinearLayout>

@@ -18,7 +18,8 @@
   ~ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
   -->
 
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <!-- Settings layout (reorganised): most-used first, rarely-used in Advanced at the bottom.
          Every setting keeps its key, so saved values carry over. -->
     <!-- ← renamed from "Game Behaviour". Holds only how things look now; the input
@@ -50,17 +51,14 @@
             android:key="pref_list_view"
             android:summary="Show games in Play as a list, one per row: cover on the left, the whole title beside it."
             android:title="List view" />
-        <!-- ← NEW: GUI font. Off = the device font (as before). The list is filled in code
+        <!-- ← NEW: GUI font. "Device font" (first entry, the default) = as before. The list is filled in code
              (PreferencesActivity.setUpFontList) with the built-in fonts plus every full font
              in the Fonts folder; entries here are placeholders. See GuiFont.java. -->
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="pref_gui_font_enabled"
-            android:summary="Use a font of your choice for Fabularium's own screens, menus and pop-ups. Off = the device font."
-            android:title="Choose GUI font" />
+        <!-- ← removed the "Choose GUI font" switch: while it was off this list was greyed out and
+             couldn't be opened. "Device font" is now the list's first entry instead
+             (PreferencesActivity.setUpFontList; old switch setting carried over by GuiFont.migrate). -->
         <ListPreference
-            android:defaultValue="Linux Biolinum"
-            android:dependency="pref_gui_font_enabled"
+            android:defaultValue=""
             android:entries="@array/fontPlaceholder"
             android:entryValues="@array/fontPlaceholder"
             android:key="pref_gui_font"
@@ -69,12 +67,15 @@
              percentage of normal, so headings stay bigger than body text. Works with the device
              font too (doesn't depend on Choose GUI font). Fabularium's own screens only; game
              text keeps Typography's sizes. See GuiFont.wrapScale() / fontScale(). -->
-        <EditTextPreference
-            android:defaultValue="100"
+        <!-- ← CHANGED: was a typed percentage ("100"). Now a multiplier with ▼ / ▲ (0.1 steps) or
+             typed in: 1.0 = normal, 1.2 = bigger, 0.9 = smaller (0.5 to 2.0). -->
+        <com.luxlunae.fabularium.TextSizePreference
+            android:defaultValue="1.0"
+            android:dialogTitle="GUI text size"
             android:key="pref_gui_text_size"
-            android:numeric="integer"
-            android:dialogMessage="Percent of normal size: 100 = normal, 120 = bigger, 85 = smaller (50 to 200)."
-            android:title="GUI text size (%)" />
+            android:title="GUI text size"
+            app:tspMax="2.0"
+            app:tspMin="0.5" />
     </PreferenceScreen>
     <!-- Game screens only. ← Reorganised: fonts, sizes and line spacing first; margins moved into the sub-menu below. -->
     <PreferenceScreen android:title="Typography">
@@ -233,13 +234,16 @@
             android:title="Command board layout" />
         <!-- ← NEW: multiplies the text sizes in commandboard.ini (fields 6 and 7). Key:
              CommandBoardConfig.KEY_TEXT_SIZE. Applies to the next game you open. -->
-        <EditTextPreference
-            android:defaultValue="200"
+        <!-- ← CHANGED: multiplier with ▼ / ▲ (0.1 steps) or typed in. 1.0 = the sizes written in
+             commandboard.ini, 2.0 = twice as big (0.5 to 4.0). -->
+        <com.luxlunae.fabularium.TextSizePreference
+            android:defaultValue="2.0"
             android:dependency="pref_command_board"
+            android:dialogTitle="Command board text size"
             android:key="pref_command_board_text_size"
-            android:numeric="integer"
-            android:dialogMessage="Percent of the sizes in commandboard.ini: 100 = as written, 200 = twice as big (50 to 400)."
-            android:title="Command board text size (%)" />
+            android:title="Command board text size"
+            app:tspMax="4.0"
+            app:tspMin="0.5" />
     </PreferenceScreen>
     <!-- ← was "Speech-Text conversion". Same settings. -->
     <PreferenceScreen android:title="Read Aloud">

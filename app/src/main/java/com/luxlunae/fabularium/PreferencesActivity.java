@@ -266,13 +266,16 @@ public class PreferencesActivity extends Activity {
             //   fonts copied into the Fonts folder show up without restarting the app.
             setUpFontList(FontLibrary.KEY_STORY, false, true);    // Typography → Story font: any full font
             setUpFontList(FontLibrary.KEY_MONO, true, true);      // Typography → Fixed-width font: fixed-width only
-            setUpFontList(FontLibrary.KEY_GUI, false, false);     // App Appearance → GUI font: any full font
+            GuiFont.migrate(getPreferenceManager().getSharedPreferences());   // ← NEW: old "Choose GUI font" switch → list value
+            setUpFontList(FontLibrary.KEY_GUI, false, false);     // App Appearance → GUI font: "Device font" + any full font
             // Rebuild Settings with the new GUI font straight away (MainActivity follows via its stamp)
             Preference.OnPreferenceChangeListener rebuild = (pref, newValue) -> {
                 if (pref instanceof ListPreference) {
                     ((ListPreference) pref).setValue((String) newValue);   // save first, then recreate reads it
                     updateFontSummary((ListPreference) pref, pref.getKey().equals(FontLibrary.KEY_GUI)
-                            ? null : getString(R.string.font_use_fab_ini));
+                            ? getString(R.string.gui_font_device) : getString(R.string.font_use_fab_ini));
+                } else if (pref instanceof TextSizePreference) {
+                    ((TextSizePreference) pref).setValue((String) newValue);   // ← NEW: ×1.2 dialog: save first, too
                 } else if (pref instanceof android.preference.EditTextPreference) {
                     // ← NEW: GUI text size: save before recreate() reads it
                     ((android.preference.EditTextPreference) pref).setText((String) newValue);
@@ -280,7 +283,7 @@ public class PreferencesActivity extends Activity {
                 getActivity().recreate();
                 return true;
             };
-            findPreference(FontLibrary.KEY_GUI_ON).setOnPreferenceChangeListener(rebuild);
+            // ← removed: findPreference(KEY_GUI_ON)... The "Choose GUI font" switch is gone ("Device font" is in the list).
             // ← NEW: GUI text size. Rebuild Settings at the new size (MainActivity follows via its stamp).
             findPreference(FontLibrary.KEY_GUI_SIZE).setOnPreferenceChangeListener(rebuild);
             findPreference(FontLibrary.KEY_GUI).setOnPreferenceChangeListener(rebuild);
@@ -327,7 +330,8 @@ public class PreferencesActivity extends Activity {
         /**
          * ← NEW: fills one font ListPreference with family names (never "Bold" etc.).
          * @param monoOnly     list only fixed-width families
-         * @param fabIniChoice add "Use fab.ini fonts" at the top (value "") for the game fonts
+         * @param fabIniChoice add "Fabularium default" at the top (value "") for the game fonts;
+         *                     otherwise (GUI font) ← NEW: "Device font" at the top (value "")
          */
         private void setUpFontList(@NonNull String key, boolean monoOnly, boolean fabIniChoice) {
             Preference p = findPreference(key);
@@ -342,12 +346,15 @@ public class PreferencesActivity extends Activity {
             if (fabIniChoice) {
                 entries.add(fabIni);
                 values.add(FontLibrary.USE_FAB_INI);
+            } else {
+                entries.add(getString(R.string.gui_font_device));   // ← NEW: replaces the old on/off switch
+                values.add(FontLibrary.DEVICE_FONT);
             }
             entries.addAll(names);
             values.addAll(names);
             lp.setEntries(entries.toArray(new CharSequence[0]));
             lp.setEntryValues(values.toArray(new CharSequence[0]));
-            updateFontSummary(lp, fabIniChoice ? fabIni : null);
+            updateFontSummary(lp, fabIniChoice ? fabIni : getString(R.string.gui_font_device));
             if (fabIniChoice) {
                 // Game fonts: just update the summary (no rebuild needed; read when a game starts)
                 lp.setOnPreferenceChangeListener((pref, newValue) -> {
@@ -364,8 +371,9 @@ public class PreferencesActivity extends Activity {
             if (v == null || v.isEmpty()) {
                 lp.setSummary(fabIniLabel);
             } else if (lp.findIndexOfValue(v) < 0) {
+                boolean gui = FontLibrary.KEY_GUI.equals(lp.getKey());   // ← was "fabIniLabel != null" (the GUI list now has a label too)
                 lp.setSummary(getString(R.string.font_not_found, v,
-                        fabIniLabel != null ? getString(R.string.font_fallback_fab_ini) : getString(R.string.font_fallback_device)));
+                        gui ? getString(R.string.font_fallback_device) : getString(R.string.font_fallback_fab_ini)));
             } else {
                 lp.setSummary(v);
             }
@@ -473,7 +481,7 @@ public class PreferencesActivity extends Activity {
                     return;
                 }
                 if (FontLibrary.KEY_GUI.equals(key)) {
-                    updateFontSummary(listPreference, null);
+                    updateFontSummary(listPreference, getString(R.string.gui_font_device));   // ← was null
                     return;
                 }
                 if (CommandBoardConfig.KEY_BOARD.equals(key)) {   // ← NEW
@@ -484,13 +492,9 @@ public class PreferencesActivity extends Activity {
                 return;
             }
             // ← NEW: GUI text size shows as e.g. "120%" (the value actually used, after clamping to 50–200)
-            if (CommandBoardConfig.KEY_TEXT_SIZE.equals(key)) {   // ← NEW: e.g. "200%" (after clamping to 50–400)
-                preference.setSummary(getString(R.string.gui_text_size_summary, CommandBoardConfig.textSizePercent(
-                        preference.getSharedPreferences().getString(key, String.valueOf(CommandBoardConfig.DEF_TEXT_SIZE)))));
-                return;
-            }
-            if (FontLibrary.KEY_GUI_SIZE.equals(key)) {
-                preference.setSummary(getString(R.string.gui_text_size_summary, GuiFont.textSizePercent(getActivity())));
+            // ← CHANGED: GUI text size and Command board text size are TextSizePreference rows
+            //   (▼ ×1.2 ▲), which keep their own "×1.2" summary. (Were "120%" set here.)
+            if (preference instanceof TextSizePreference) {
                 return;
             }
             if (mWrittenSummaries.contains(key)) {

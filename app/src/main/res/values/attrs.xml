@@ -25,4 +25,11 @@
             text itself will be ignored, but the style spans will be applied
             to the candidate text as it is edited. -->
     <attr name="candidatesTextStyleSpans" format="reference|string" />
+
+    <!-- ← NEW: TextSizePreference (▼ [1.2] ▲ dialog). Range of the multiplier; the default
+         comes from android:defaultValue as usual. Used in xml/preferences.xml as app:tspMin etc. -->
+    <declare-styleable name="TextSizePreference">
+        <attr name="tspMin" format="float" />
+        <attr name="tspMax" format="float" />
+    </declare-styleable>
 </resources>

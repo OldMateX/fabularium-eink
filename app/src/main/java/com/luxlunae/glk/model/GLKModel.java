@@ -588,7 +588,7 @@ public class GLKModel extends AndroidViewModel {
         String cbPref = sharedPref.getString(CommandBoardConfig.KEY_BOARD, CommandBoardConfig.USE_FAB_INI);   // ← NEW
         mCommandBoardPref = (cbPref != null) ? cbPref : CommandBoardConfig.USE_FAB_INI;
         mCommandBoardTextPct = CommandBoardConfig.textSizePercent(   // ← NEW
-                sharedPref.getString(CommandBoardConfig.KEY_TEXT_SIZE, String.valueOf(CommandBoardConfig.DEF_TEXT_SIZE)));
+                sharedPref.getString(CommandBoardConfig.KEY_TEXT_SIZE, null));   // ← null = default (×2.0)
         mStoryFontPref = sharedPref.getString(FontLibrary.KEY_STORY, FontLibrary.DEF_STORY);   // ← NEW
         mMonoFontPref = sharedPref.getString(FontLibrary.KEY_MONO, FontLibrary.DEF_MONO);      // ← NEW
         mUsingHardwareKeyboard = res.getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS;

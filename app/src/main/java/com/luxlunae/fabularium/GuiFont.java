@@ -34,10 +34,11 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.preference.PreferenceManager;
 
 /**
- * NEW: Settings → App Appearance → Choose GUI font / GUI font.
+ * NEW: Settings → App Appearance → GUI font.
  *
- * Off (the default): Fabularium's own screens use the device font, as before.
- * On: every piece of text in the library screens (toolbar, tabs, Play/Create lists,
+ * "Device font" (the default, first in the list): Fabularium's own screens use the device font.
+ * ← was a separate "Choose GUI font" switch that greyed the list out while off; it's gone.
+ * A font picked: every piece of text in the library screens (toolbar, tabs, Play/Create lists,
  * menus, Settings, pop-ups) uses the chosen family. Bold / italic text keeps its style,
  * using the family's real Bold / Italic / Bold Italic files.
  * Game screens are not touched: they use Typography → Story / Fixed-width font.
@@ -50,7 +51,7 @@ import androidx.preference.PreferenceManager;
  *      first, so tinting etc. is unchanged.
  *   2. attach(activity), called from onResume(): re-walks the window on every layout,
  *      for text views made in code rather than inflated (toolbar title, tab labels).
- * GUI text size (NEW): see textSizePercent() / wrapScale() below.
+ * GUI text size (NEW): see textSizeMultiplier() / wrapScale() below.
  *
  * Changing the setting recreates the screens (MainActivity's stamp, PreferencesActivity's
  * listener), so nothing needs to be "un-applied".
@@ -60,23 +61,37 @@ public final class GuiFont {
     private GuiFont() {
     }
 
-    /** The chosen family's four typefaces, or null for "device font" (switch off or font missing). */
+    /** The chosen family's four typefaces, or null for the device font (chosen, or font missing). */
     @Nullable
     public static Typeface[] current(@NonNull Context c) {
         SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(c);
-        if (!p.getBoolean(FontLibrary.KEY_GUI_ON, false)) {
-            return null;
+        migrate(p);
+        return FontLibrary.load(c, p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI));   // "" → null → device font
+    }
+
+    /**
+     * ← NEW: one-off tidy-up for the removed "Choose GUI font" switch. If it was off, the
+     * device font was in use, so store that choice in the list; then forget the switch.
+     * (Without this, an old stored "Linux Biolinum" would suddenly switch on.)
+     */
+    public static void migrate(@NonNull SharedPreferences p) {
+        if (!p.contains(FontLibrary.KEY_GUI_ON)) {
+            return;
         }
-        return FontLibrary.load(c, p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI));
+        SharedPreferences.Editor e = p.edit();
+        if (!p.getBoolean(FontLibrary.KEY_GUI_ON, false)) {
+            e.putString(FontLibrary.KEY_GUI, FontLibrary.DEVICE_FONT);
+        }
+        e.remove(FontLibrary.KEY_GUI_ON).commit();   // commit: the value is read straight after
     }
 
     /** Changes whenever the GUI font or GUI text size changes (MainActivity recreates itself on a change). */
     @NonNull
     public static String stamp(@NonNull Context c) {
         SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(c);
-        return (p.getBoolean(FontLibrary.KEY_GUI_ON, false)
-                ? p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI) : "device")
-                + "@" + textSizePercent(c);   // ← NEW: size is part of the stamp too
+        migrate(p);
+        return p.getString(FontLibrary.KEY_GUI, FontLibrary.DEF_GUI)
+                + "@" + textSizeMultiplier(c);   // size is part of the stamp too
     }
 
     // ------------------------------------------------------------------
@@ -89,34 +104,31 @@ public final class GuiFont {
     // GLKActivity (game screen) never calls this, so game text keeps Typography's sizes.
     // ------------------------------------------------------------------
 
-    /** The GUI text size setting in %, clamped to 50–200. Bad / empty input = 100. */
-    public static int textSizePercent(@NonNull Context c) {
+    /**
+     * The GUI text size multiplier, clamped to 0.5–2.0. Bad / empty input = 1.0.
+     * ← was textSizePercent() (whole-number %). Old "120" values read as 1.2 (Multiplier.parse).
+     */
+    public static float textSizeMultiplier(@NonNull Context c) {
         String v = PreferenceManager.getDefaultSharedPreferences(c)
-                .getString(FontLibrary.KEY_GUI_SIZE, String.valueOf(FontLibrary.DEF_GUI_SIZE));
-        int pct;
-        try {
-            pct = Integer.parseInt(v.trim());
-        } catch (RuntimeException e) {   // NumberFormatException / null
-            pct = FontLibrary.DEF_GUI_SIZE;
-        }
-        return Math.max(FontLibrary.MIN_GUI_SIZE, Math.min(FontLibrary.MAX_GUI_SIZE, pct));
+                .getString(FontLibrary.KEY_GUI_SIZE, Multiplier.format(FontLibrary.DEF_GUI_SIZE));
+        return Multiplier.parse(v, FontLibrary.DEF_GUI_SIZE, FontLibrary.MIN_GUI_SIZE, FontLibrary.MAX_GUI_SIZE);
     }
 
     /**
-     * fontScale to use for the library screens, or 0 ("not set": keep the device's) at 100%.
+     * fontScale to use for the library screens, or 0 ("not set": keep the device's) at 1.0.
      * For PreferencesActivity, which already builds an override Configuration.
      */
     public static float fontScale(@NonNull Context base) {
-        int pct = textSizePercent(base);
-        if (pct == 100) {
+        float m = textSizeMultiplier(base);
+        if (Math.abs(m - 1f) < 0.001f) {
             return 0f;
         }
-        return base.getResources().getConfiguration().fontScale * pct / 100f;
+        return base.getResources().getConfiguration().fontScale * m;
     }
 
     /**
      * For MainActivity.attachBaseContext(): the same context with fontScale scaled, or the
-     * context unchanged at 100%. (createConfigurationContext is the AppCompat-safe way; it
+     * context unchanged at 1.0. (createConfigurationContext is the AppCompat-safe way; it
      * doesn't fight AppCompat's own dark-mode handling the way applyOverrideConfiguration can.)
      */
     @NonNull
