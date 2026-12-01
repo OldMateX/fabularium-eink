@@ -192,7 +192,9 @@ public class CommandBoardView extends LinearLayout {
         if (sendEnter) {
             codes[count] = '\n';   // 10 = Return (GLKUtils.translateKeyToGLKCode)
         }
-        act.sendKeyCodes(codes, null);   // focused window (the story window while it waits for a command)
+        // ← CHANGED: was act.sendKeyCodes(codes, null). That added the text but didn't tell the
+        //   system keyboard, so typing a noun after "examine " wiped it. This also re-syncs it.
+        act.sendKeyCodesAndSyncIme(codes);   // focused window (the story window while it waits for a command)
     }
 
     public void show() {

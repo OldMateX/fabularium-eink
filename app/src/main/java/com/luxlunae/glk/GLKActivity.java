@@ -694,6 +694,25 @@ Intent intent = getIntent();
         return true;
     }
 
+    /**
+     * ← NEW (command board fix): send codes to the focused window, then make the system
+     * keyboard re-read the input line, the same as tapping a word in the story does.
+     *
+     * Why: the system keyboard keeps its own copy of the line (GLKInputConnection) and,
+     * on every keypress, REPLACES the line with that copy (setInputBuffer). Text added
+     * from outside the keyboard ("examine " from a board button) isn't in its copy, so
+     * the first letter typed afterwards wiped it. Restarting gives the keyboard a fresh
+     * copy that includes the new text. Does nothing when the system keyboard isn't used.
+     */
+    public boolean sendKeyCodesAndSyncIme(@NonNull int[] keyCodes) {
+        GLKWindowV v = (mScreen != null) ? mScreen.getFocusedWindow() : null;
+        boolean ret = sendKeyCodes(keyCodes, null);
+        if (v instanceof GLKTextWindowV) {
+            ((GLKTextWindowV) v).restartSystemIme();   // posted; harmless if the keyboard is hidden
+        }
+        return ret;
+    }
+
     public boolean sendKeyCodes(@NonNull int[] keyCodes, @Nullable int[] keysSent) {
         // Returns TRUE if this triggered an event (char, line, debug); FALSE otherwise
         if (mScreen == null) {

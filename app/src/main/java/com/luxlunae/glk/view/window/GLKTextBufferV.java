@@ -241,6 +241,8 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
                     }
                 }
                 len = mModel.mInput.length();
+                restartSystemIme();   // ← NEW (fix): let the system keyboard see the recalled line,
+                                      //   or the next letter typed replaces it (same bug as the board)
             }
         } else {
             // Normal character: append to the input buffer
