@@ -123,7 +123,7 @@ public class CommandBoardView extends LinearLayout {
         b.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
-                sendCommand(def.primaryText(), def.primarySendsEnter());
+                sendCommand(def.primaryAction(), def.primaryText(), def.primarySendsEnter());   // ← was sendCommand(text, enter)
             }
         });
         if (def.hasSecondary()) {
@@ -131,7 +131,7 @@ public class CommandBoardView extends LinearLayout {
                 @Override
                 public boolean onLongClick(View v) {
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);   // the e-ink screen gives no other cue
-                    sendCommand(def.secondaryText(), def.secondarySendsEnter());
+                    sendCommand(def.secondaryAction(), def.secondaryText(), def.secondarySendsEnter());
                     return true;   // consumed: no tap afterwards
                 }
             });
@@ -183,8 +183,23 @@ public class CommandBoardView extends LinearLayout {
      * Same route as the built-in keyboard (GLKActivity.sendKeyCodes), so input is echoed,
      * goes into command history, and works with either keyboard showing.
      */
-    private void sendCommand(@NonNull String text, boolean sendEnter) {
+    private void sendCommand(@NonNull CommandBoardConfig.Action action, @NonNull String text, boolean sendEnter) {
         GLKActivity act = GLKUtils.getActivityForView(this);
+        // ← NEW: special codes. previous / next = the Up / Down command history; enter = Return.
+        if (act != null && action != CommandBoardConfig.Action.TEXT) {
+            switch (action) {
+                case PREVIOUS:
+                    act.recallCommand(true);
+                    break;
+                case NEXT:
+                    act.recallCommand(false);
+                    break;
+                default:   // ENTER
+                    act.sendKeyCodesAndSyncIme(new int[]{'\n'});
+                    break;
+            }
+            return;
+        }
         if (act == null || (text.isEmpty() && !sendEnter)) {
             return;
         }

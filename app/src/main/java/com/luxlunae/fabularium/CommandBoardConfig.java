@@ -50,6 +50,13 @@ import java.util.Locale;
  *     field 7  secondary text size in sp (default 10)
  *   ; or #                      comment to end of line (not inside quotes)
  *
+ * ← NEW: special codes (field 2 or 4). Whole code, any case, no "/n":
+ *   previous   fills the command line with your previous command (like the Up key)
+ *   next       fills it with the next command, then what you were typing (like Down)
+ *   enter      presses Enter (sends the command line as it is)
+ *   Neither sends Enter; you can edit a recalled command before sending it.
+ *   To type the actual word, add /n ("next/n" sends "next" and Enter) or a space ("next ").
+ *
  * Text inside quotes is kept exactly, including trailing spaces: "give " must stay "give ".
  *
  * If the Fabularium folder has no copy, the one built into the app is used (parse(Context)).
@@ -97,6 +104,18 @@ public final class CommandBoardConfig {
             this.secondaryCode = secondaryCode;
             this.primarySizeSp = primarySizeSp;
             this.secondarySizeSp = secondarySizeSp;
+        }
+
+        /** ← NEW: what a tap does: type text (the usual), or one of the special codes above. */
+        @NonNull
+        public Action primaryAction() {
+            return actionOf(primaryCode);
+        }
+
+        /** ← NEW: what a long press does. */
+        @NonNull
+        public Action secondaryAction() {
+            return actionOf(secondaryCode);
         }
 
         /** True if the tap code should be sent and then Enter pressed. */
@@ -329,6 +348,26 @@ public final class CommandBoardConfig {
     // ------------------------------------------------------------------
     // Line parsing
     // ------------------------------------------------------------------
+
+    /** ← NEW: what a button does. TEXT = type the code (and Enter if it ends in /n). */
+    public enum Action {TEXT, PREVIOUS, NEXT, ENTER}
+
+    /** ← NEW: the special action for a code ("previous", "next", "enter", any case), or TEXT. */
+    @NonNull
+    static Action actionOf(@NonNull String code) {
+        String c = code.trim();   // trimmed only here: "next " (with a space) is still the word to type
+        if (!c.equals(code)) {
+            return Action.TEXT;
+        }
+        if (c.equalsIgnoreCase("previous")) {
+            return Action.PREVIOUS;
+        } else if (c.equalsIgnoreCase("next")) {
+            return Action.NEXT;
+        } else if (c.equalsIgnoreCase("enter")) {
+            return Action.ENTER;
+        }
+        return Action.TEXT;
+    }
 
     /** One button line, or null if it has fewer than 2 fields (no tap code). */
     @Nullable

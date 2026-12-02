@@ -837,6 +837,19 @@ Intent intent = getIntent();
         return ret;
     }
 
+    /**
+     * ← NEW: the command board's "previous" / "next" buttons: the same as pressing Up / Down
+     * (command history, see GLKTextBufferV). Only while the game is waiting for a typed line:
+     * if it's waiting for a single key ("press any key") an arrow key would be sent to the
+     * game instead, so nothing happens.
+     */
+    public void recallCommand(boolean older) {
+        GLKWindowV v = (mScreen != null) ? mScreen.getFocusedWindow() : null;
+        if (v instanceof GLKTextWindowV && ((GLKTextWindowV) v).lineRequested()) {
+            sendKeyCodesAndSyncIme(new int[]{older ? GLKConstants.keycode_Up : GLKConstants.keycode_Down});
+        }
+    }
+
     public boolean sendKeyCodes(@NonNull int[] keyCodes, @Nullable int[] keysSent) {
         // Returns TRUE if this triggered an event (char, line, debug); FALSE otherwise
         if (mScreen == null) {
