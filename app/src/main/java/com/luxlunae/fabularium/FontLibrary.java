@@ -34,8 +34,11 @@ import java.util.Map;
  *
  * A "full font" is a family with all four files: Regular, Bold, Italic, Bold Italic.
  * The list is:
- *   1. the three fonts built into the app (assets/fonts): Linux Libertine (serif),
- *      Linux Biolinum (sans), Liberation Mono (fixed width);
+ *   1. the fonts built into the app (assets/fonts): Linux Libertine (serif),
+ *      Linux Biolinum (sans), Liberation Mono (fixed width), and (NEW) Atkinson Hyperlegible Next, Illinois Mono,
+ *      Libron, Poppins, Sourcerer and the NV fonts (Ancizar Sans / Serif, Bitter,
+ *      Charis Literacy, Jost, Lodestar, NinePoint). A built-in family only shows up if all
+ *      four of its files are in assets/fonts;
  *   2. every full font found in the Fonts folder (Fabularium/Fonts, or the path set in
  *      Settings → Files & Folders → Fonts path). Families are worked out from each
  *      file's own internal name (FontFileInfo), so file names don't matter.
@@ -127,7 +130,17 @@ public final class FontLibrary {
             return sCache;
         }
 
-        List<Family> out = new ArrayList<>(builtIns());
+        // ← NEW: only built-in fonts whose files are really in assets/fonts (a family whose files
+        //   haven't been added yet is left out of the lists instead of failing when picked)
+        List<Family> out = new ArrayList<>();
+        java.util.Set<String> inAssets = assetFonts(c);
+        for (Family b : builtIns()) {
+            boolean all = true;
+            for (String path : b.files) {
+                all &= (path != null && inAssets.contains(path.substring(path.indexOf('/') + 1)));
+            }
+            if (all) out.add(b);
+        }
         Map<String, Family> found = new LinkedHashMap<>();
         if (files != null) {
             for (File f : files) {
@@ -178,6 +191,20 @@ public final class FontLibrary {
         return null;
     }
 
+    /** ← NEW: the file names in assets/fonts. */
+    @NonNull
+    private static java.util.Set<String> assetFonts(@NonNull Context c) {
+        java.util.Set<String> set = new java.util.HashSet<>();
+        try {
+            String[] names = c.getAssets().list("fonts");
+            if (names != null) {
+                Collections.addAll(set, names);
+            }
+        } catch (java.io.IOException ignored) {
+        }
+        return set;
+    }
+
     @NonNull
     private static List<Family> builtIns() {
         List<Family> l = new ArrayList<>();
@@ -187,6 +214,22 @@ public final class FontLibrary {
                 "fonts/LinBiolinum_R.otf", "fonts/LinBiolinum_RB.otf", "fonts/LinBiolinum_RI.otf", "fonts/LinBiolinum_RBI.otf"));
         l.add(builtIn("Liberation Mono", true,
                 "fonts/LiberationMono-Regular.ttf", "fonts/LiberationMono-Bold.ttf", "fonts/LiberationMono-Italic.ttf", "fonts/LiberationMono-BoldItalic.ttf"));
+        // ← NEW: more built-in fonts (files in app/src/main/assets/fonts; licences in open_source_licences.html).
+        //   Names are the fonts' own family names. Illinois Mono is fixed width, so it is also in the Fixed-width list.
+        l.add(builtIn("Atkinson Hyperlegible Next", false,   // ← NEW: the original Braille Institute / Google Fonts release (OFL)
+                "fonts/AtkinsonHyperlegibleNext-Regular.ttf", "fonts/AtkinsonHyperlegibleNext-Bold.ttf", "fonts/AtkinsonHyperlegibleNext-Italic.ttf", "fonts/AtkinsonHyperlegibleNext-BoldItalic.ttf"));
+        l.add(builtIn("Illinois Mono", true,
+                "fonts/IllinoisMono-Regular.ttf", "fonts/IllinoisMono-Bold.ttf", "fonts/IllinoisMono-Italic.ttf", "fonts/IllinoisMono-BoldItalic.ttf"));
+        l.add(builtIn("Libron", false,
+                "fonts/Libron-Regular.ttf", "fonts/Libron-Bold.ttf", "fonts/Libron-Italic.ttf", "fonts/Libron-BoldItalic.ttf"));
+        l.add(builtIn("Poppins", false,
+                "fonts/Poppins-Regular.ttf", "fonts/Poppins-Bold.ttf", "fonts/Poppins-Italic.ttf", "fonts/Poppins-BoldItalic.ttf"));
+        l.add(builtIn("Sourcerer", false,
+                "fonts/Sourcerer-Regular.ttf", "fonts/Sourcerer-Bold.ttf", "fonts/Sourcerer-Italic.ttf", "fonts/Sourcerer-BoldItalic.ttf"));
+        for (String nv : new String[]{"Ancizar Sans", "Ancizar Serif", "Bitter", "Charis Literacy", "Jost", "Lodestar", "NinePoint"}) {
+            String f = "fonts/NV_" + nv.replace(' ', '_');   // e.g. fonts/NV_Charis_Literacy
+            l.add(builtIn("NV " + nv, false, f + "-Regular.ttf", f + "-Bold.ttf", f + "-Italic.ttf", f + "-BoldItalic.ttf"));
+        }
         return l;
     }
 
