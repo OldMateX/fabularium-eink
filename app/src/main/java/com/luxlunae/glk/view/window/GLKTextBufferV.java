@@ -37,7 +37,6 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.StaticLayout;
 import android.text.style.CharacterStyle;
-import android.util.Log;
 import android.view.MotionEvent;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
@@ -194,7 +193,6 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
 
     @Override
     public int sendKey(int key) {
-        Log.d("Fab", "sendKey(" + key + ") mComposing=" + mComposing);
         if (!mComposing) {
             return 0;
         }
