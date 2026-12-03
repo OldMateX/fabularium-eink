@@ -103,7 +103,8 @@ public class GLKActivity extends FragmentActivity
     private boolean mTTSDone = true;
     private boolean mDebuggingMode = false;
     // ← NEW: autosave
-    private static final long AUTOSAVE_CHECK_MS = 1000;
+    private static final long AUTOSAVE_WAIT_MS = 1000;    // restore question, or a save under way
+    private static final long AUTOSAVE_RETRY_MS = 10_000; // a save is due but can't happen yet
     private final Handler mAutoSaveHandler = new Handler(Looper.getMainLooper());
     private long mLastAutoSaveMs;
     @Nullable
@@ -112,7 +113,10 @@ public class GLKActivity extends FragmentActivity
         @Override
         public void run() {
             autoSaveTick();
-            mAutoSaveHandler.postDelayed(this, AUTOSAVE_CHECK_MS);
+            long delay = nextAutoSaveDelay();
+            if (delay > 0) {   // else autosave is off, or this isn't a Glk game
+                mAutoSaveHandler.postDelayed(this, delay);
+            }
         }
     };
 
@@ -720,6 +724,18 @@ Intent intent = getIntent();
         } else if (SystemClock.elapsedRealtime() - mLastAutoSaveMs >= mModel.mAutoSaveMinutes * 60_000L) {
             autoSaveNow();   // if the game isn't ready, we try again next tick
         }
+    }
+
+    /** How long until there is next something to do, or -1 for never. */
+    private long nextAutoSaveDelay() {
+        if (mModel == null || mModel.mAutoSaveMinutes <= 0) {
+            return -1;
+        }
+        if (mModel.mAutoSave.restoreUndecided() || mModel.mAutoSave.isBusy()) {
+            return AUTOSAVE_WAIT_MS;
+        }
+        long due = mLastAutoSaveMs + mModel.mAutoSaveMinutes * 60_000L - SystemClock.elapsedRealtime();
+        return (due > 0) ? due : AUTOSAVE_RETRY_MS;
     }
 
     /** The window waiting for a new command with nothing typed in it yet, or null. */

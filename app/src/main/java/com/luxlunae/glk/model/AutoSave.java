@@ -102,6 +102,11 @@ public final class AutoSave {
         mPrompted = false;
     }
 
+    /** True while a SAVE or RESTORE we typed hasn't finished. */
+    public synchronized boolean isBusy() {
+        return mOp != Op.NONE;
+    }
+
     /** The command could not be sent after all. */
     public synchronized void cancel() {
         mOp = Op.NONE;
