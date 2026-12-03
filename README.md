@@ -9,6 +9,7 @@ If you already had Fabularium installed, use *Reset config files* from the game 
 I've forked the hard work of Aex12 to add some tweaks for my own Eink usability. Firstly I've tweaked the metadata import to have some bulk options, as well as fixed some weird display issues where the html code appeared instead of *&*, *'*, *"* marks and line breaks not appearing in the imported metadata. The rest is just usability tweaks for myself:
 - Page Up / Down using volume buttons
 - An always on Command Keyboard
+- Autosave every 5 minutes and when you leave the app, with an offer to restore next time (`autosave` in fab.ini sets the minutes; 0 turns it off)
 
 ---
 

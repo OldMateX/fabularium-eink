@@ -119,6 +119,10 @@ public class GLKModel extends AndroidViewModel {
     public String mGameName;
     public String mGameExt;
     public String mGameDataPath;
+    /** ← NEW: autosave / restore. */
+    public final AutoSave mAutoSave = new AutoSave();
+    /** ← NEW: minutes between autosaves (fab.ini "autosave"); 0 turns autosave off. */
+    public int mAutoSaveMinutes = 5;
     /** ← NEW: play time / turns / score / rank, saved to GameData/&lt;game&gt;/info.ini. Null if there's no game data folder. */
     @Nullable
     private PlayStats mPlayStats;
@@ -569,7 +573,8 @@ public class GLKModel extends AndroidViewModel {
         mIFID = ifid.toLowerCase();
         try {
 			String folderName = mGameName;
-			mGameDataPath = GLKConstants.getDir(getApplicationContext(), GLKConstants.SUBDIR.GAMEDATA) + "/" + folderName + "/";   
+			mGameDataPath = GLKConstants.getDir(getApplicationContext(), GLKConstants.SUBDIR.GAMEDATA) + "/" + folderName + "/";
+            mAutoSave.setDirectory(mGameDataPath);   // ← NEW   
         } catch (IOException e) {
             Toast.makeText(getApplicationContext(),
                     "Warning: Could not access game data directory. You will not be able to save, restore, etc. for this play session. Please check you have granted file read/write permissions and try again, If you have overridden any default paths in your settings, also check those paths exist and Fabularium has read/write access to them.",
@@ -1127,6 +1132,11 @@ public class GLKModel extends AndroidViewModel {
                                             mTerpArgs[0] = mTerpName;
                                             mTerpArgs[sz] = mGamePath;
                                             System.arraycopy(setting, 1, mTerpArgs, 1, sz - 1);
+                                        }
+                                        break;
+                                    case "autosave":   // ← NEW: minutes, 0 = off
+                                        if (setting.length >= 2) {
+                                            mAutoSaveMinutes = Math.max(0, Integer.parseInt(setting[1]));
                                         }
                                         break;
                                     case "syncbg":

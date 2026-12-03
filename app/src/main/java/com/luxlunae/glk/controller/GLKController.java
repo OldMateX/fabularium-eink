@@ -2148,7 +2148,9 @@ public final class GLKController {
         int fileType = (usage & GLKConstants.fileusage_TypeMask);
         String path;
         try {
-            path = GLKScreen.promptUserForFilePath(m, fmode, fileType);
+            // ← NEW: answer the prompt ourselves during an autosave / restore
+            String auto = (fileType == GLKConstants.fileusage_SavedGame) ? m.mAutoSave.promptPath() : null;
+            path = (auto != null) ? auto : GLKScreen.promptUserForFilePath(m, fmode, fileType);
         } catch (InterruptedException e) {
             if (m.mTerpIsJava) {
                 stopTerpJava(m, 2);
@@ -2867,6 +2869,14 @@ public final class GLKController {
                     // Mouse click, line input, key press, timer or arrange event.
                     event.copy(e);
                     done = true;
+                    // ← NEW: autosave needs to know when the player has done something
+                    if (e.type == GLKConstants.evtype_LineInput) {
+                        m.mAutoSave.onInput(true);
+                    } else if (e.type == GLKConstants.evtype_CharInput ||
+                            e.type == GLKConstants.evtype_MouseInput ||
+                            e.type == GLKConstants.evtype_Hyperlink) {
+                        m.mAutoSave.onInput(false);
+                    }
                     GLKTextWindowM win = m.mStreamMgr.getTextWindow(e.win);
                     if (win != null) {
                         switch (e.type) {
@@ -2956,6 +2966,7 @@ public final class GLKController {
             GLKLogger.warn("glk_window_request_char_event: invalid window id: " + win);
             return;
         }
+        m.mAutoSave.onInputRequested();   // ← NEW
         w.requestCharEvent();
         m.setWindowFocus(win);
     }
@@ -3006,6 +3017,7 @@ public final class GLKController {
             GLKLogger.warn("glk_window_request_line_event: invalid window id: " + win);
             return;
         }
+        m.mAutoSave.onInputRequested();   // ← NEW
         w.requestLineEvent(buf, initlen, unicode);
         m.setWindowFocus(win);
     }

@@ -31,6 +31,9 @@ import android.graphics.Point;
 import android.graphics.Rect;   // ← NEW: system keyboard resize fallback
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.speech.tts.TextToSpeech;
@@ -54,6 +57,9 @@ import android.widget.LinearLayout;   // ← NEW: command board column (board ab
 import android.widget.Toast;
 import androidx.preference.PreferenceManager;
 
+import java.text.DateFormat;
+import java.util.Date;
+
 import com.luxlunae.fabularium.CommandBoardView;   // ← NEW
 import com.luxlunae.fabularium.FabLogger;
 import com.luxlunae.fabularium.MainActivity;
@@ -64,6 +70,7 @@ import com.luxlunae.fabularium.PreferencesActivity.ParcelableSharedPrefs;
 import com.luxlunae.fabularium.R;
 import com.luxlunae.glk.controller.GLKController;
 import com.luxlunae.glk.controller.GLKEvent;
+import com.luxlunae.glk.model.AutoSave;
 import com.luxlunae.glk.model.GLKModel;
 import com.luxlunae.glk.view.keyboard.GLKKeyboardView;
 import com.luxlunae.glk.view.window.GLKNonPairV;
@@ -95,6 +102,19 @@ public class GLKActivity extends FragmentActivity
     private boolean mScreenReady = false;
     private boolean mTTSDone = true;
     private boolean mDebuggingMode = false;
+    // ← NEW: autosave
+    private static final long AUTOSAVE_CHECK_MS = 1000;
+    private final Handler mAutoSaveHandler = new Handler(Looper.getMainLooper());
+    private long mLastAutoSaveMs;
+    @Nullable
+    private AlertDialog mRestoreDialog;
+    private final Runnable mAutoSaveTick = new Runnable() {
+        @Override
+        public void run() {
+            autoSaveTick();
+            mAutoSaveHandler.postDelayed(this, AUTOSAVE_CHECK_MS);
+        }
+    };
 
     private static int getBundleSizeInBytes(Bundle bundle) {
         Parcel parcel = Parcel.obtain();
@@ -165,7 +185,11 @@ Intent intent = getIntent();
             mModel = ViewModelProviders.of(this).get(GLKModel.class);
         }
 
-        if (savedInstanceState == null) {
+        // ← NEW: if Android killed the whole process in the background, we get a saved state
+        //   back but the model is empty, so the game has to be started again from scratch.
+        boolean processWasKilled = savedInstanceState != null && mModel != null && mModel.mGamePath == null;
+
+        if (savedInstanceState == null || processWasKilled) {
             GLKLogger.debug("Creating new GLKActivity...");
             String gamePath = intent.getStringExtra(MainActivity.GAME_PATH);
             if (gamePath == null) {
@@ -417,6 +441,11 @@ Intent intent = getIntent();
             mModel.statsResume();   // ← NEW: play time runs while the game is showing
         }
         super.onResume();
+        if (mLastAutoSaveMs == 0) {
+            mLastAutoSaveMs = SystemClock.elapsedRealtime();
+        }
+        mAutoSaveHandler.removeCallbacks(mAutoSaveTick);
+        mAutoSaveHandler.post(mAutoSaveTick);   // ← NEW
     }
 
     /**
@@ -462,6 +491,11 @@ Intent intent = getIntent();
         GLKLogger.flush();
         if (mModel != null) {
             mModel.statsPause();   // ← NEW: add the time played and save info.ini
+        }
+        // ← NEW: stop the timer, and save now as we may be killed while in the background
+        mAutoSaveHandler.removeCallbacks(mAutoSaveTick);
+        if (!isFinishing()) {
+            autoSaveNow();
         }
         super.onPause();
     }
@@ -665,6 +699,102 @@ Intent intent = getIntent();
                     }
                 }
             }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // ← NEW: autosave / restore
+    // ------------------------------------------------------------------
+
+    private void autoSaveTick() {
+        if (mModel == null || mModel.mAutoSaveMinutes <= 0) {
+            return;
+        }
+        AutoSave.Failure failure = mModel.mAutoSave.takeFailure();
+        if (failure != AutoSave.Failure.NONE) {
+            Toast.makeText(this, failure == AutoSave.Failure.SAVE
+                    ? R.string.glk_autosave_failed : R.string.glk_autorestore_failed, Toast.LENGTH_LONG).show();
+        }
+        if (mModel.mAutoSave.restoreUndecided()) {
+            offerRestore();
+        } else if (SystemClock.elapsedRealtime() - mLastAutoSaveMs >= mModel.mAutoSaveMinutes * 60_000L) {
+            autoSaveNow();   // if the game isn't ready, we try again next tick
+        }
+    }
+
+    /** The window waiting for a new command with nothing typed in it yet, or null. */
+    @Nullable
+    private GLKTextBufferV idleCommandWindow() {
+        GLKWindowV v = (mScreen != null) ? mScreen.getFocusedWindow() : null;
+        if (!(v instanceof GLKTextBufferV)) {
+            return null;
+        }
+        GLKTextBufferV tb = (GLKTextBufferV) v;
+        return (tb.lineRequested() && tb.isAcceptingLineInput() && !tb.hasPartialInput()) ? tb : null;
+    }
+
+    private void autoSaveNow() {
+        if (mModel == null || mModel.mAutoSaveMinutes <= 0 || !mModel.mAutoSave.wantsSave()) {
+            return;
+        }
+        GLKTextBufferV tb = idleCommandWindow();
+        if (tb == null) {
+            return;
+        }
+        mLastAutoSaveMs = SystemClock.elapsedRealtime();
+        mModel.mAutoSave.beginSave();
+        // Scott Adams games only understand the two-word form
+        typeCommand(tb, "scott".equals(mModel.mTerpLibName) ? "save game" : "save");
+    }
+
+    private void offerRestore() {
+        if (mRestoreDialog != null || idleCommandWindow() == null) {
+            return;
+        }
+        String when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                .format(new Date(mModel.mAutoSave.saveTime()));
+        mRestoreDialog = new AlertDialog.Builder(this, R.style.Theme_Fabularium_EInk_Dialog)
+                .setTitle(R.string.glk_autorestore_title)
+                .setMessage(getString(R.string.glk_autorestore_message, when))
+                .setCancelable(false)
+                .setPositiveButton(R.string.dialog_yes, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        mRestoreDialog = null;
+                        GLKTextBufferV tb = idleCommandWindow();
+                        if (tb != null) {   // else ask again once the game is ready
+                            mModel.mAutoSave.setRestoreDecided();
+                            mModel.mAutoSave.beginRestore();
+                            mLastAutoSaveMs = SystemClock.elapsedRealtime();
+                            typeCommand(tb, "restore");
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.dialog_no, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        mRestoreDialog = null;
+                        mModel.mAutoSave.setRestoreDecided();
+                        mLastAutoSaveMs = SystemClock.elapsedRealtime();
+                    }
+                })
+                .show();
+    }
+
+    private void typeCommand(@NonNull GLKTextBufferV tb, @NonNull String command) {
+        String line = command + "\n";
+        int[] codes = new int[line.length()];
+        for (int i = 0; i < codes.length; i++) {
+            char c = line.charAt(i);
+            codes[i] = (c == '\n') ? 10 : c;
+        }
+        CommandHistory.setPaused(true);
+        boolean sent = sendKeyCodes(tb, codes, null);
+        CommandHistory.setPaused(false);
+        if (sent) {
+            tb.restartSystemIme();
+        } else {
+            mModel.mAutoSave.cancel();
         }
     }
 

@@ -438,6 +438,11 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
     /**
      * IME FIX: the system keyboard may only edit the line while we are composing it.
      */
+    /** ← NEW: true if the player has typed something they haven't sent yet. */
+    public boolean hasPartialInput() {
+        return mModel.mInput.length() > 0;
+    }
+
     @Override
     public boolean isAcceptingLineInput() {
         return mComposing;

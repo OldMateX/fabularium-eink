@@ -53,8 +53,18 @@ public final class CommandHistory {
         sDraft = "";
     }
 
+    /** ← NEW: true while autosave types its command, which the player shouldn't see in history. */
+    private static boolean sPaused;
+
+    public static void setPaused(boolean paused) {
+        sPaused = paused;
+    }
+
     /** Remember a command that was just sent with Return, and stop browsing. */
     public static void add(@Nullable String cmd) {
+        if (sPaused) {
+            return;
+        }
         if (cmd != null && !cmd.trim().isEmpty()) {
             int n = sCommands.size();
             if (n == 0 || !sCommands.get(n - 1).equals(cmd)) {   // "look", "look" → stored once
