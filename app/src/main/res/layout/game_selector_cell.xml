@@ -18,18 +18,18 @@
   ~ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
   -->
 <!-- One cell of the Play / Create grid: cover on top (set in code, sized by CoverSize),
-     title underneath, then (NEW) the author in smaller italics. Height wraps the cover + exactly 4 lines
-     (3 for the title, 1 for the author), so every cell in a
+     title underneath (no author: that is List view only). Height wraps the cover + exactly 3 lines,
+     so every cell in a
      row is the same height whatever the cover size (was a fixed 200dp, sized for 120dp covers). -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tvGameInfo"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minLines="4"
+    android:minLines="3"
     android:drawablePadding="6dp"
     android:ellipsize="end"
     android:gravity="top|center_horizontal"
-    android:maxLines="4"
+    android:maxLines="3"
     android:shadowColor="@color/text_shadow"
     android:shadowDx="1"
     android:shadowDy="1"

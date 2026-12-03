@@ -19,19 +19,21 @@
   -->
 <!-- ← NEW: one row of the Play tab in List view (Settings → App Appearance → List view).
      Cover on the LEFT (set in code by AsyncLoaders, square, sized by CoverSize), and the
-     game's WHOLE title beside it: no maxLines / ellipsize, so long titles wrap onto as many
+     game's WHOLE title beside it: no limit on the title, so long titles wrap onto as many
      lines as they need and rows can be different heights. The row is at least as tall as
      the cover, and the cover is vertically centred against the title.
      GameSelectorFragment tags these rows with R.id.cover_left, which tells AsyncLoaders
      to put the cover on the left. (Done in code, not with a <tag> element here, because
      <tag> in layouts needs Android 5+ and minSdk is 19.)
-     The author is added under the title in smaller italics by GameSelectorFragment.setViewValue (NEW).
-     Compare game_selector_cell.xml (grid: cover on top, 3 title lines + author). -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+     The author is added under the title in smaller italics by GameSelectorFragment.setViewValue (NEW),
+     and GameRowView cuts the authors off after 3 lines.
+     Compare game_selector_cell.xml (grid: cover on top, 3 title lines, no author). -->
+<com.luxlunae.fabularium.play.GameRowView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tvGameInfo"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:drawablePadding="12dp"
+    android:ellipsize="end"
     android:gravity="center_vertical|start"
     android:paddingTop="4dp"
     android:paddingBottom="4dp"

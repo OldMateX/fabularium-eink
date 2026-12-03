@@ -819,13 +819,14 @@ public class GameSelectorFragment extends Fragment
     public boolean setViewValue(@NonNull View view, @NonNull Cursor cursor, int columnIndex) {
         if (columnIndex == 3) {
             // ← NEW: author. Bound after the title (adapter order), so it replaces the plain
-            //   title text with "Title" + new line + smaller "Author". No author → just the title.
+            //   title text. List view: "Title" + new line + smaller "Author" (GameRowView
+            //   limits the authors to 3 lines). Grid view, or no author → just the title.
             String title = cursor.getString(2);
             String author = cursor.getString(3);
             SpannableStringBuilder sb = new SpannableStringBuilder(title == null ? "" : title);
-            if (author != null && !author.trim().isEmpty()) {
+            if (mListView && author != null && !author.trim().isEmpty()) {
                 int start = sb.length() + 1;
-                sb.append('\n').append(author.trim());
+                sb.append('\n').append(author.trim().replaceAll("\\s*[\\r\\n]+\\s*", " "));
                 sb.setSpan(new RelativeSizeSpan(0.8f), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 sb.setSpan(new StyleSpan(Typeface.ITALIC), start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
