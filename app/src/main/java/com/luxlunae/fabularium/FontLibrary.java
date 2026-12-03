@@ -37,7 +37,7 @@ import java.util.Map;
  *   1. the fonts built into the app (assets/fonts): Linux Libertine (serif),
  *      Linux Biolinum (sans), Liberation Mono (fixed width), and (NEW) Atkinson Hyperlegible Next, Illinois Mono,
  *      Libron, Poppins, Sourcerer and the NV fonts (Ancizar Sans / Serif, Bitter,
- *      Charis Literacy, Jost, Lodestar, NinePoint). A built-in family only shows up if all
+ *      Bitter R, Charis Literacy, Disleksio R). A built-in family only shows up if all
  *      four of its files are in assets/fonts;
  *   2. every full font found in the Fonts folder (Fabularium/Fonts, or the path set in
  *      Settings → Files & Folders → Fonts path). Families are worked out from each
@@ -226,7 +226,11 @@ public final class FontLibrary {
                 "fonts/Poppins-Regular.ttf", "fonts/Poppins-Bold.ttf", "fonts/Poppins-Italic.ttf", "fonts/Poppins-BoldItalic.ttf"));
         l.add(builtIn("Sourcerer", false,
                 "fonts/Sourcerer-Regular.ttf", "fonts/Sourcerer-Bold.ttf", "fonts/Sourcerer-Italic.ttf", "fonts/Sourcerer-BoldItalic.ttf"));
-        for (String nv : new String[]{"Ancizar Sans", "Ancizar Serif", "Bitter", "Charis Literacy", "Jost", "Lodestar", "NinePoint"}) {
+        // ← CHANGED: only the NV fonts that are really in assets/fonts (was also Jost, Lodestar and
+        //   NinePoint, which were removed; added Bitter R and Disleksio R). To add one, put its four
+        //   files in assets/fonts as NV_<Name with underscores>-Regular / -Bold / -Italic / -BoldItalic.ttf
+        //   and add its name here (and its licence to open_source_licences.html).
+        for (String nv : new String[]{"Ancizar Sans", "Ancizar Serif", "Bitter", "Bitter R", "Charis Literacy", "Disleksio R"}) {
             String f = "fonts/NV_" + nv.replace(' ', '_');   // e.g. fonts/NV_Charis_Literacy
             l.add(builtIn("NV " + nv, false, f + "-Regular.ttf", f + "-Bold.ttf", f + "-Italic.ttf", f + "-BoldItalic.ttf"));
         }
