@@ -326,32 +326,32 @@
         <EditTextPreference
             android:defaultValue=""
             android:key="pref_fileMgmtGamePath"
-            android:summary="By default, if this setting is invalid or blank, Fabularium stores game files at APP_DIR/Games. To override that default, specify another valid (absolute) path here."
+            android:summary="By default, if this setting is invalid or blank, Fabularium stores game files at Fabularium/Games. To override that default, specify another valid (absolute) path here."
             android:title="Game path" />
         <EditTextPreference
             android:defaultValue=""
             android:key="pref_fileMgmtGameDataPath"
-            android:summary="By default, if this setting is invalid or blank, Fabularium stores game data (saves, transcripts, etc.) at APP_DIR/GameData. To override that default, specify another valid (absolute) path here."
+            android:summary="By default, if this setting is invalid or blank, Fabularium stores game data (saves, transcripts, etc.) at Fabularium/GameData. To override that default, specify another valid (absolute) path here."
             android:title="Game data path" />
         <EditTextPreference
             android:defaultValue=""
             android:key="pref_fileMgmtProjectsPath"
-            android:summary="By default, if this setting is invalid or blank, Fabularium stores projects at APP_DIR/Projects. To override that default, specify another valid (absolute) path here."
+            android:summary="By default, if this setting is invalid or blank, Fabularium stores projects at Fabularium/Projects. To override that default, specify another valid (absolute) path here."
             android:title="Project path" />
         <EditTextPreference
             android:defaultValue=""
             android:key="pref_fileMgmtLibPath"
-            android:summary="By default, if this setting is invalid or blank, Fabularium stores compiler library files at APP_DIR/Lib. To override that default, specify another valid (absolute) path here."
+            android:summary="By default, if this setting is invalid or blank, Fabularium stores compiler library files at Fabularium/Lib. To override that default, specify another valid (absolute) path here."
             android:title="Library path" />
         <EditTextPreference
             android:defaultValue=""
             android:key="pref_fileMgmtIncludePath"
-            android:summary="By default, if this setting is invalid or blank, Fabularium stores compiler header files at APP_DIR/Include. To override that default, specify another valid (absolute) path here."
+            android:summary="By default, if this setting is invalid or blank, Fabularium stores compiler header files at Fabularium/Include. To override that default, specify another valid (absolute) path here."
             android:title="Include path" />
         <EditTextPreference
             android:defaultValue=""
             android:key="pref_fileMgmtFontsPath"
-            android:summary="By default, if this setting is invalid or blank, Fabularium stores custom fonts at APP_DIR/Fonts. To override that default, specify another valid (absolute) path here."
+            android:summary="By default, if this setting is invalid or blank, Fabularium stores custom fonts at Fabularium/Fonts. To override that default, specify another valid (absolute) path here."
             android:title="Fonts path" />
     </PreferenceScreen>
     <!-- ← NEW: rarely-changed settings, kept out of the way at the bottom. -->
