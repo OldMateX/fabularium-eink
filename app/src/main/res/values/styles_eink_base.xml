@@ -9,6 +9,11 @@
     <!-- Empty: no enter or exit animation. Extending android:Animation with no items means "do nothing". -->
     <style name="NoAnim" parent="android:Animation" />   
 
+    <!-- Three-dots toolbar button without the press ripple -->
+    <style name="Widget.Fabularium.ActionButton.Overflow" parent="Widget.AppCompat.ActionButton.Overflow">
+        <item name="android:background">@null</item>
+    </style>
+
     <!-- Base for all E-ink themes -->
     <style name="Theme.Fabularium.EInk.Base" parent="Theme.Fabularium">
 
@@ -41,6 +46,11 @@
         <item name="android:selectableItemBackground">@null</item>
         <item name="selectableItemBackground">@null</item>
         <item name="android:selectableItemBackgroundBorderless">@null</item>
+        <item name="selectableItemBackgroundBorderless">@null</item>
+        <!-- Toolbar buttons (back arrow, icons, three-dots menu): AppCompat uses its own
+             attributes for these, so the android: ones above don't reach them -->
+        <item name="actionBarItemBackground">@null</item>
+        <item name="actionOverflowButtonStyle">@style/Widget.Fabularium.ActionButton.Overflow</item>
         <item name="tabStyle">@style/Widget.Fabularium.TabLayout</item>
 
         <item name="android:popupBackground">@drawable/eink_popup_background</item>
