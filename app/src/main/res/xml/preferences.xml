@@ -99,7 +99,8 @@
             android:numeric="decimal"
             android:title="Story line spacing" />
         <!-- ← NEW: extra space between letters of story text (and your typed input), in em:
-             0.1 em = a tenth of the font size. 0.0 = unchanged. Key:
+             0.1 em = increase letter spacing by a tenth of the font size. 
+             0.0 = unchanged. Key:
              PreferencesActivity.KEY_PREF_LETTER_SPACING_TEXT_BUF; read in GLKModel, applied in
              GLKTextWindowM. Fixed-width text is left alone so maps and status lines still line up. -->
         <com.luxlunae.fabularium.SliderPreference
@@ -249,12 +250,12 @@
              (fields 6 and 7) only. -->
     </PreferenceScreen>
     <!-- ← was "Speech-Text conversion". Same settings. -->
-    <PreferenceScreen android:title="Read Aloud">
+    <PreferenceScreen android:title="Text to Speech">
         <SwitchPreference
             android:defaultValue="0"
             android:key="pref_enableTTS"
             android:summary="If enabled, text in text buffer windows will be read aloud."
-            android:title="Read aloud" />
+            android:title="Text to Speech" />
         <EditTextPreference
             android:defaultValue="1.0"
             android:key="pref_ttsRate"
