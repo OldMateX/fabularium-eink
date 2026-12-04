@@ -587,6 +587,13 @@ public class IFictionRecord {
 
                 String grandChildValue = child.getFirstChild().getNodeValue();
 
+                // A blank value never replaces what we already have. (description and
+                // coverart hold child elements, so their first node may be just white space.)
+                if (!name.equals("description") && !name.equals("coverart")
+                        && grandChildValue != null && grandChildValue.trim().isEmpty()) {
+                    continue;
+                }
+
                 try {
                     switch (name) {
                         // COLOPHON
@@ -643,7 +650,7 @@ public class IFictionRecord {
                                     }
                                 }
                             }   
-                            if (sb.length() > 0) {
+                            if (sb.toString().trim().length() > 0) {
                                 String desc = sb.toString().replaceAll("<br\\s*/?>", "\n\n");
                                 ifr.description = android.text.Html.fromHtml(desc).toString();   // This decodes all common XML/HTML entities (&#039; , &amp; , etc) before storing the description.
                             }

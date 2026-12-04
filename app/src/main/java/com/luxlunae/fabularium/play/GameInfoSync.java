@@ -105,6 +105,32 @@ final class GameInfoSync {
     }
 
     /**
+     * False if info.ini names a different IFID: another game with the same file name shares
+     * this folder, so a game new to the database mustn't take its metadata. A file with no
+     * IFID (e.g. written by hand) counts as this game's.
+     */
+    static boolean isForGame(@NonNull Context c, @NonNull IFictionRecord ifr) {
+        try {
+            File f = infoFile(c, ifr);
+            if (f == null || !f.isFile()) {
+                return false;
+            }
+            String ifid = GameInfoFile.load(f).get(GameInfoFile.GAME, "ifid");
+            if (ifid == null || ifid.isEmpty() || ifr.ifids == null) {
+                return true;
+            }
+            for (String s : ifr.ifids) {
+                if (ifid.equalsIgnoreCase(s)) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
      * Copies edited [metadata] values from info.ini into ifr. Keys missing from the file
      * are left alone; an empty value means "unknown" (null) - except the title, which
      * can't be blank. Returns true if anything changed (caller saves ifr to the database).

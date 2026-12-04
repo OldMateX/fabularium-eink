@@ -457,6 +457,9 @@ public class GameSelectorFragment extends Fragment
                 for (int i = 0; i < count; i++) {
                     allCursor.moveToPosition(i);
                     allRecords[i] = IFictionDbHelper.get(allCursor.getString(0), dbReader);
+                    if (allRecords[i] != null) {
+                        GameInfoSync.readBack(act, allRecords[i]);   // keep edits made in info.ini
+                    }
                 }
                 allCursor.close();
                 dbReader.close();
@@ -503,6 +506,9 @@ public class GameSelectorFragment extends Fragment
                 for (int i = 0; i < count; i++) {
                     missingCursor.moveToPosition(i);
                     missingRecords[i] = IFictionDbHelper.get(missingCursor.getString(0), dbReader);
+                    if (missingRecords[i] != null) {
+                        GameInfoSync.readBack(act, missingRecords[i]);   // keep edits made in info.ini
+                    }
                 }
                 missingCursor.close();
                 dbReader.close();
@@ -641,6 +647,7 @@ public class GameSelectorFragment extends Fragment
                             Toast.LENGTH_LONG).show();
                     return true;
                 }
+                GameInfoSync.readBack(act, ifr);   // keep edits made in info.ini
                 IFictionRecord[] ifrs = new IFictionRecord[1];
                 ifrs[0] = ifr;
 

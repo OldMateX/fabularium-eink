@@ -249,7 +249,8 @@ public class IFictionDbHelper extends SQLiteOpenHelper implements AsyncProgressF
             }
             // ← NEW: keep GameData/<game>/info.ini and the database in step. Edits made to the
             //   file's [metadata] come back into the database; missing keys are filled in.
-            if (metadataInDatabase && GameInfoSync.readBack(c, ifr)) {
+            //   A game new to the database (e.g. after a reinstall) reads its old info.ini too.
+            if ((metadataInDatabase || GameInfoSync.isForGame(c, ifr)) && GameInfoSync.readBack(c, ifr)) {
                 put(ifr, db);
             }
             GameInfoSync.write(c, ifr, false);
