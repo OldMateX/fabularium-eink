@@ -46,8 +46,8 @@ import java.util.Locale;
  *     field 3  secondary label   shown small under the primary label (may be empty)
  *     field 4  secondary code    sent on long press (may be empty = no long press)
  *     field 5  (unused, same as keyboards.ini)
- *     field 6  primary text size in sp   (default 14)
- *     field 7  secondary text size in sp (default 10)
+ *     field 6  primary text size in sp   (default: from the keyboard_CxR.xml, else 14)
+ *     field 7  secondary text size in sp (default: from the keyboard_CxR.xml, else 10)
  *   ; or #                      comment to end of line (not inside quotes)
  *
  * ← NEW: special codes (field 2 or 4). Whole code, any case, no "/n":
@@ -379,19 +379,19 @@ public final class CommandBoardConfig {
         return new Button(f.get(0), f.get(1),
                 f.size() > 2 ? f.get(2) : "",
                 f.size() > 3 ? f.get(3) : "",
-                size(f, 5, DEF_PRIMARY_SP),
-                size(f, 6, DEF_SECONDARY_SP));
+                size(f, 5),
+                size(f, 6));
     }
 
-    /** Field i as a text size in sp, clamped; def if absent, empty or not a number. */
-    private static int size(@NonNull List<String> f, int i, int def) {
+    /** Field i as a text size in sp, clamped; 0 (use the layout's default) if absent, empty or not a number. */
+    private static int size(@NonNull List<String> f, int i) {
         if (f.size() <= i || f.get(i).isEmpty()) {
-            return def;
+            return 0;
         }
         try {
             return Math.max(MIN_SP, Math.min(MAX_SP, Integer.parseInt(f.get(i))));
         } catch (NumberFormatException e) {
-            return def;
+            return 0;
         }
     }
 

@@ -45,6 +45,7 @@ import android.graphics.Paint;
 import android.graphics.Paint.Align;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
@@ -691,6 +692,26 @@ public class GLKKeyboardView extends View implements View.OnClickListener {
         canvas.drawBitmap(mBuffer, 0, 0, null);
     }
 
+    private final Paint mOutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF mOutlineRect = new RectF();
+
+    /** NEW: a white key with the XML's outline; grey fill while pressed or switched on. */
+    private void drawOutlinedKey(@NonNull Canvas canvas, @NonNull Key key) {
+        float inset = 2 * getResources().getDisplayMetrics().density;   // same spacing as key_back.xml
+        float half = key.borderWidth / 2f;
+        mOutlineRect.set(inset + half, inset + half, key.width - inset - half, key.height - inset - half);
+        mOutlinePaint.setStyle(Paint.Style.FILL);
+        mOutlinePaint.setColor((key.pressed || key.on)
+                ? getResources().getColor(R.color.eink_pressed) : Color.WHITE);
+        canvas.drawRoundRect(mOutlineRect, key.cornerRadius, key.cornerRadius, mOutlinePaint);
+        if (key.borderWidth > 0) {
+            mOutlinePaint.setStyle(Paint.Style.STROKE);
+            mOutlinePaint.setStrokeWidth(key.borderWidth);
+            mOutlinePaint.setColor(key.borderColor);
+            canvas.drawRoundRect(mOutlineRect, key.cornerRadius, key.cornerRadius, mOutlinePaint);
+        }
+    }
+
     private void onBufferDraw() {
         if (mBuffer == null || mKeyboardChanged) {
             if (mBuffer == null || mBuffer.getWidth() != getWidth() || mBuffer.getHeight() != getHeight()) {
@@ -748,7 +769,11 @@ public class GLKKeyboardView extends View implements View.OnClickListener {
                 keyBackground.setBounds(0, 0, key.width, key.height);
             }
             canvas.translate(key.x + kbdPaddingLeft, key.y + kbdPaddingTop);
-            keyBackground.draw(canvas);
+            if (key.borderWidth < 0) {
+                keyBackground.draw(canvas);
+            } else {
+                drawOutlinedKey(canvas, key);   // NEW: the layout XML sets its own outline
+            }
             if (label != null) {
                 // For characters, use large font. For labels like "Done", use small font.
                 if (label.length() > 1 && key.codes.length < 2) {

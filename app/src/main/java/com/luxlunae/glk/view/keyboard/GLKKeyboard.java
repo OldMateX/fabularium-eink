@@ -40,6 +40,7 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.content.res.XmlResourceParser;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -120,6 +121,12 @@ public class GLKKeyboard {
      * Default gap between rows
      */
     private int mDefaultVerticalGap;
+    /** NEW: outline and text sizes from the Keyboard tag. -1 / null = not set. */
+    private int mDefaultBorderWidth = -1;
+    private int mDefaultBorderColor = Color.BLACK;
+    private int mDefaultCornerRadius = 0;
+    @Nullable
+    private Integer mDefaultLabelFontSize, mDefaultHintFontSize;
     /**
      * Is the keyboard in the shifted state
      */
@@ -225,6 +232,39 @@ public class GLKKeyboard {
             }
             i++;
         }
+    }
+
+    @Nullable
+    private static Integer fontSize(@NonNull TypedArray a, int index, @Nullable Integer def) {
+        return a.hasValue(index) ? Integer.valueOf(a.getDimensionPixelSize(index, 0)) : def;
+    }
+
+    /**
+     * NEW: the rows of res/xml/keyboard_&lt;cols&gt;x&lt;rows&gt;.xml, for the command board.
+     * Null if there's no such file, or it doesn't have exactly that many rows and keys per row.
+     */
+    @Nullable
+    public static List<List<Key>> rowsFor(@NonNull Context c, int cols, int rowCount) {
+        Resources res = c.getResources();
+        int id = res.getIdentifier("keyboard_" + cols + "x" + rowCount, "xml",
+                res.getResourcePackageName(R.xml.keyboard_10x4));
+        if (id == 0) {
+            return null;
+        }
+        GLKKeyboardMapping mapping = new GLKKeyboardMapping();
+        mapping.mXmlLayoutResId = id;
+        GLKKeyboard keyboard = new GLKKeyboard(c, mapping);
+        if (keyboard.rows.size() != rowCount) {
+            return null;
+        }
+        List<List<Key>> result = new ArrayList<>();
+        for (Row row : keyboard.rows) {
+            if (row.mKeys.size() != cols) {
+                return null;
+            }
+            result.add(row.mKeys);
+        }
+        return result;
     }
 
     private static int getDimensionOrFraction(TypedArray a, int index, int base, int defValue) {
@@ -484,6 +524,11 @@ public class GLKKeyboard {
         float SEARCH_DISTANCE = 1.8f;
         mProximityThreshold = (int) (mDefaultWidth * SEARCH_DISTANCE);
         mProximityThreshold = mProximityThreshold * mProximityThreshold; // Square it for comparison
+        mDefaultBorderWidth = a.getDimensionPixelSize(R.styleable.GLKKeyboard_keyBorderWidth, -1);
+        mDefaultBorderColor = a.getColor(R.styleable.GLKKeyboard_keyBorderColor, Color.BLACK);
+        mDefaultCornerRadius = a.getDimensionPixelSize(R.styleable.GLKKeyboard_keyCornerRadius, 0);
+        mDefaultLabelFontSize = fontSize(a, R.styleable.GLKKeyboard_keyLabelFontSize, null);
+        mDefaultHintFontSize = fontSize(a, R.styleable.GLKKeyboard_keyHintFontSize, null);
         a.recycle();
     }
 
@@ -611,7 +656,7 @@ public class GLKKeyboard {
          * Size of the label (in pixels)
          */
         @Nullable
-        public Integer labelSize;
+        public Integer labelSize;   // default from the XML; keyboards.ini can override
         /**
          * Icon to display instead of a label. Icon takes precedence over a label
          */
@@ -629,6 +674,10 @@ public class GLKKeyboard {
          * The horizontal gap before this key
          */
         public int gap;
+        /** NEW: outline width in px (-1 = use the normal key background), colour and corner radius. */
+        public int borderWidth = -1;
+        public int borderColor = Color.BLACK;
+        public int cornerRadius;
         /**
          * Whether this key is sticky, i.e., a toggle key
          */
@@ -690,7 +739,7 @@ public class GLKKeyboard {
          * Size of hint label in pixels
          */
         @Nullable
-        Integer hintLabelSize;
+        public Integer hintLabelSize;
         /**
          * The keyboard that this key belongs to
          */
@@ -734,6 +783,11 @@ public class GLKKeyboard {
             gap = getDimensionOrFraction(a,
                     R.styleable.GLKKeyboard_horizontalGap,
                     keyboard.mDisplayWidth, parent.defaultHorizontalGap);
+            borderWidth = a.getDimensionPixelSize(R.styleable.GLKKeyboard_keyBorderWidth, keyboard.mDefaultBorderWidth);
+            borderColor = a.getColor(R.styleable.GLKKeyboard_keyBorderColor, keyboard.mDefaultBorderColor);
+            cornerRadius = a.getDimensionPixelSize(R.styleable.GLKKeyboard_keyCornerRadius, keyboard.mDefaultCornerRadius);
+            labelSize = fontSize(a, R.styleable.GLKKeyboard_keyLabelFontSize, keyboard.mDefaultLabelFontSize);
+            hintLabelSize = fontSize(a, R.styleable.GLKKeyboard_keyHintFontSize, keyboard.mDefaultHintFontSize);
             a.recycle();
             a = res.obtainAttributes(Xml.asAttributeSet(parser),
                     R.styleable.GLKKeyboard_Key);

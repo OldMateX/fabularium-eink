@@ -370,6 +370,9 @@ public class GLKKeyboardMapping {
 									    case "10x3":
 											curMapping.mXmlLayoutResId = R.xml.keyboard_10x3;
 											break;
+                                        case "7x2":
+                                            curMapping.mXmlLayoutResId = R.xml.keyboard_7x2;
+                                            break;
                                         case "7x3":
 											curMapping.mXmlLayoutResId = R.xml.keyboard_7x3;
 											break;

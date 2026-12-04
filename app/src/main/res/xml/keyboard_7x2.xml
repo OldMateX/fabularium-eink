@@ -19,80 +19,54 @@
   ~ along with Fabularium; if not, write to the Free Software
   ~ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
     =================================================================
-    Fabularium Command Board — COMMAND-2LINE layout (7 columns × 2 rows)
+    7 columns x 2 rows
     File: app/src/main/res/xml/keyboard_7x2.xml
-    =================================================================
 
-    This file defines the VISUAL STYLE for the COMMAND-2LINE mapping
-    (functional key definitions live in commandboard.ini).
+    Used by "< layout 7x2 >" in keyboards.ini, and by a command board
+    in commandboard.ini that says "< LAYOUT 7x2 >". Labels and commands
+    come from those ini files; the labels here are only placeholders.
+    Rebuild the app after changing this file.
 
-    Layout:
-        Row 0:  [⇡]  [pull/push]  [open/close]  [read/wear]  [exam/look]  [turn on/off]  [▲]
-        Row 1:  [⇣]  [eat/drink]  [talk/ask]    [enter/exit] [↵/quit]     [save/load]    [▼]
-
-    The 4 corner keys (indices 0, 6, 7, 13) are rendered NARROWER
-    with a 3dp border stroke. All other keys use the default 2dp border.
+    keyWidth (%p = % of screen width), keyHeight, horizontalGap
+    keyBorderWidth, keyBorderColor, keyCornerRadius
+    keyLabelFontSize, keyHintFontSize (used when the ini gives no size)
+    Any of these can be set on a single <Key> to override the default.
     =================================================================
 -->
-<CommandBoard
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    columns="7"
-    rows="2"
-    keyHeight="48dp"
-    defaultFontSize="16sp"
-    defaultSecondaryFontSize="14sp"
-    cornerRadius="0dp"
-    strokeColor="#000000"
-    defaultKeyWidthPercent="14.28"
-    defaultBorderWidth="2dp"
-    smallKeyWidthPercent="8"
-    smallBorderWidth="3dp"
->
+<Keyboard xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:keyHeight="48dp"
+    app:keyWidth="14.28%p"
+    app:keyBorderWidth="2dp"
+    app:keyBorderColor="#000000"
+    app:keyCornerRadius="0dp"
+    app:keyLabelFontSize="16sp"
+    app:keyHintFontSize="14sp">
 
-    <!-- ===== ROW 0 (top) ===== -->
+    <Row>
+        <Key app:codes="1" app:keyEdgeFlags="left" app:keyLabel="⇡"
+            app:keyWidth="8%p" app:keyBorderWidth="3dp" />
+        <Key app:codes="2" app:keyLabel="pull" />
+        <Key app:codes="3" app:keyLabel="open" />
+        <Key app:codes="4" app:keyLabel="read" />
+        <Key app:codes="5" app:keyLabel="exam" />
+        <Key app:codes="6" app:keyLabel="turn on" />
+        <Key app:codes="7" app:keyEdgeFlags="right" app:keyLabel="▲"
+            app:keyWidth="8%p" app:keyBorderWidth="3dp" />
+    </Row>
 
-    <!-- Top-LEFT corner: "⇡" (previous / get) — SMALL -->
-    <Key column="0" row="0" style="small" />
+    <Row app:rowEdgeFlags="bottom">
+        <Key app:codes="8" app:keyEdgeFlags="left" app:keyLabel="⇣"
+            app:keyWidth="8%p" app:keyBorderWidth="3dp" />
+        <Key app:codes="9" app:keyLabel="eat" />
+        <Key app:codes="10" app:keyLabel="talk" />
+        <Key app:codes="11" app:keyLabel="enter" />
+        <Key app:codes="12" app:keyLabel="↵" />
+        <Key app:codes="13" app:keyLabel="save" />
+        <Key app:codes="14" app:keyEdgeFlags="right" app:keyLabel="▼"
+            app:keyWidth="8%p" app:keyBorderWidth="3dp" />
+    </Row>
 
-    <!-- pull / push -->
-    <Key column="1" row="0" style="default" />
-
-    <!-- open / close -->
-    <Key column="2" row="0" style="default" />
-
-    <!-- read / wear -->
-    <Key column="3" row="0" style="default" />
-
-    <!-- examine / look -->
-    <Key column="4" row="0" style="default" />
-
-    <!-- turn on / turn off -->
-    <Key column="5" row="0" style="default" />
-
-    <!-- Top-RIGHT corner: "▲" (north / up) — SMALL -->
-    <Key column="6" row="0" style="small" />
-
-    <!-- ===== ROW 1 (bottom) ===== -->
-
-    <!-- Bottom-LEFT corner: "⇣" (next / drop) — SMALL -->
-    <Key column="0" row="1" style="small" />
-
-    <!-- eat / drink -->
-    <Key column="1" row="1" style="default" />
-
-    <!-- talk / ask -->
-    <Key column="2" row="1" style="default" />
-
-    <!-- enter / exit -->
-    <Key column="3" row="1" style="default" />
-
-    <!-- ENTER / quit -->
-    <Key column="4" row="1" style="default" />
-
-    <!-- save / load -->
-    <Key column="5" row="1" style="default" />
-
-    <!-- Bottom-RIGHT corner: "▼" (south / down) — SMALL -->
-    <Key column="6" row="1" style="small" />
-
-</CommandBoard>   
+</Keyboard>

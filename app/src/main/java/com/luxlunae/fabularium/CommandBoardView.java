@@ -31,6 +31,9 @@ import androidx.annotation.Nullable;
 
 import com.luxlunae.glk.GLKActivity;
 import com.luxlunae.glk.GLKUtils;
+import com.luxlunae.glk.view.keyboard.GLKKeyboard;
+
+import java.util.List;
 
 /**
  * NEW: the command board, a grid of verb / direction buttons laid over the top of the
@@ -77,17 +80,30 @@ public class CommandBoardView extends LinearLayout {
     /** Builds the buttons for a board: board.rows rows of board.cols equal-width cells. */
     public void setBoard(@NonNull CommandBoardConfig.Board board) {
         removeAllViews();
+        // NEW: key sizes and outlines from res/xml/keyboard_<cols>x<rows>.xml, if that file matches the board
+        List<List<GLKKeyboard.Key>> layout = GLKKeyboard.rowsFor(getContext(), board.cols, board.rows);
         int n = Math.min(board.buttons.size(), board.cols * board.rows);   // extra buttons are ignored
         for (int r = 0; r * board.cols < n; r++) {
             LinearLayout row = new LinearLayout(getContext());
             row.setOrientation(HORIZONTAL);
+            int totalWidth = 0, totalGap = 0;
             for (int c = 0; c < board.cols; c++) {
                 int i = r * board.cols + c;
-                View cell = (i < n) ? createButton(board.buttons.get(i)) : new View(getContext());   // blank filler keeps columns aligned
-                LayoutParams lp = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f);
+                GLKKeyboard.Key key = (layout != null) ? layout.get(r).get(c) : null;
+                View cell = (i < n) ? createButton(board.buttons.get(i), key) : new View(getContext());   // blank filler keeps columns aligned
+                LayoutParams lp = new LayoutParams(0, LayoutParams.MATCH_PARENT, (key != null) ? key.width : 1f);
                 int m = dpToPx(1);
-                lp.setMargins(m, m, m, m);
+                int gap = (key != null) ? key.gap : 0;
+                lp.setMargins(m + gap, m, m, m);
                 row.addView(cell, lp);
+                if (key != null) {
+                    totalWidth += key.width;
+                    totalGap += gap;
+                }
+            }
+            if (layout != null) {   // widths are shares of the screen, as on the keyboard
+                int screen = getResources().getDisplayMetrics().widthPixels;
+                row.setWeightSum(Math.max(totalWidth, screen - totalGap));
             }
             addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         }
@@ -102,12 +118,12 @@ public class CommandBoardView extends LinearLayout {
 
     /** One button: two-line label, outlined, inverted while pressed. */
     @NonNull
-    private TextView createButton(@NonNull final CommandBoardConfig.Button def) {
+    private TextView createButton(@NonNull final CommandBoardConfig.Button def, @Nullable GLKKeyboard.Key key) {
         TextView b = new TextView(getContext());
-        b.setText(label(def));
+        b.setText(label(def, key));
         b.setGravity(Gravity.CENTER);
         b.setIncludeFontPadding(false);
-        b.setMinHeight(dpToPx(MIN_BUTTON_DP));
+        b.setMinHeight((key != null) ? key.height : dpToPx(MIN_BUTTON_DP));
         int p = dpToPx(2);
         b.setPadding(p, p, p, p);
         b.setSingleLine(false);
@@ -117,7 +133,7 @@ public class CommandBoardView extends LinearLayout {
         b.setTextColor(new ColorStateList(
                 new int[][]{new int[]{android.R.attr.state_pressed}, new int[0]},
                 new int[]{Color.WHITE, Color.BLACK}));
-        b.setBackground(background());   // setBackground: API 16, fine for minSdk 19
+        b.setBackground(background(key));   // setBackground: API 16, fine for minSdk 19
 
         b.setClickable(true);
         b.setOnClickListener(new OnClickListener() {
@@ -141,13 +157,13 @@ public class CommandBoardView extends LinearLayout {
 
     /** "give" at field 6's size, then a new line and "take" at field 7's size (sp, straight from commandboard.ini). */
     @NonNull
-    private CharSequence label(@NonNull CommandBoardConfig.Button def) {
+    private CharSequence label(@NonNull CommandBoardConfig.Button def, @Nullable GLKKeyboard.Key key) {
         SpannableStringBuilder s = new SpannableStringBuilder(def.primaryLabel);
-        s.setSpan(new AbsoluteSizeSpan(spToPx(def.primarySizeSp)), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new AbsoluteSizeSpan(textPx(def.primarySizeSp, (key != null) ? key.labelSize : null, CommandBoardConfig.DEF_PRIMARY_SP)), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (!def.secondaryLabel.isEmpty()) {
             int start = s.length();
             s.append('\n').append(def.secondaryLabel);
-            s.setSpan(new AbsoluteSizeSpan(spToPx(def.secondarySizeSp)), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new AbsoluteSizeSpan(textPx(def.secondarySizeSp, (key != null) ? key.hintLabelSize : null, CommandBoardConfig.DEF_SECONDARY_SP)), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return s;
     }
@@ -156,19 +172,33 @@ public class CommandBoardView extends LinearLayout {
      * A commandboard.ini size (sp) in pixels. ← CHANGED: no multiplier any more; the
      * numbers in fields 6 / 7 are used as written (e.g. 28|20 for twice the default).
      */
+    private int textPx(int iniSp, @Nullable Integer layoutPx, int defaultSp) {
+        if (iniSp > 0) {
+            return spToPx(iniSp);
+        }
+        return (layoutPx != null) ? layoutPx : spToPx(defaultSp);
+    }
+
     private int spToPx(int sp) {
         return Math.round(sp * getResources().getDisplayMetrics().scaledDensity);
     }
 
-    /** White with a 1dp black outline; solid black while pressed. No fade between them. */
+    /** White with an outline (1dp black unless the layout says otherwise); solid black while pressed. No fade. */
     @NonNull
-    private StateListDrawable background() {
+    private StateListDrawable background(@Nullable GLKKeyboard.Key key) {
         GradientDrawable normal = new GradientDrawable();
         normal.setColor(Color.WHITE);
-        normal.setStroke(Math.max(1, dpToPx(1)), Color.BLACK);
+        if (key == null || key.borderWidth < 0) {
+            normal.setStroke(Math.max(1, dpToPx(1)), Color.BLACK);
+        } else if (key.borderWidth > 0) {
+            normal.setStroke(key.borderWidth, key.borderColor);
+        }
+        int radius = (key != null) ? key.cornerRadius : 0;
+        normal.setCornerRadius(radius);
 
         GradientDrawable pressed = new GradientDrawable();
         pressed.setColor(Color.BLACK);
+        pressed.setCornerRadius(radius);
 
         StateListDrawable d = new StateListDrawable();
         d.addState(new int[]{android.R.attr.state_pressed}, pressed);

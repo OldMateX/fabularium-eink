@@ -177,6 +177,12 @@
         <attr name="keyHeight" format="dimension|fraction" />
         <attr name="horizontalGap" format="dimension|fraction" />
         <attr name="verticalGap" format="dimension|fraction" />
+        <!-- NEW (all optional): key outline and default text sizes, see xml/keyboard_7x2.xml -->
+        <attr name="keyBorderWidth" format="dimension" />
+        <attr name="keyBorderColor" format="color" />
+        <attr name="keyCornerRadius" format="dimension" />
+        <attr name="keyLabelFontSize" format="dimension" />
+        <attr name="keyHintFontSize" format="dimension" />
     </declare-styleable>
 
     <declare-styleable name="GLKKeyboard_Row">
