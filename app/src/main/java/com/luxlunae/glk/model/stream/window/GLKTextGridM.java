@@ -87,8 +87,10 @@ public class GLKTextGridM extends GLKTextWindowM {
 
     @Nullable
     public Bitmap getGridImage() {
-        if (mGridCanvas != null && mGridLayout != null &&
-                mGridLayout.updateUI(mGridCanvas, mBGColor)) {
+        if (mGridCanvas != null && mGridLayout != null) {
+            // Draw any new text, then return the picture even if nothing changed: after a
+            // resize (command board, keyboard) there's no new text, but it must stay on screen.
+            mGridLayout.updateUI(mGridCanvas, mBGColor);
             return mGridBitmap;
         }
         return null;
