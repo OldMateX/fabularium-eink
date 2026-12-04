@@ -380,7 +380,7 @@ public class FileSelectorFragment extends Fragment
                 public void onClick(View view) {
                     if (mCurrentDisplay != DISPLAY_TYPE.NORMAL) {
                         Toast.makeText(getContext(),
-                                "You can only copy or move files to other areas of the file system, not to shortcuts!",
+                                R.string.msg_files_you_can_only_copy_or_move,
                                 Toast.LENGTH_LONG).show();
                         return;
                     }
@@ -624,7 +624,7 @@ public class FileSelectorFragment extends Fragment
             case R.id.action_delete: {
                 AlertDialog.Builder builder = new AlertDialog.Builder(act);
                 builder.setTitle(R.string.dialog_delete_file_title);
-                builder.setMessage("About to delete " + selected.size() + " item(s).");
+                builder.setMessage(act.getString(R.string.msg_files_about_to_delete_item_s, selected.size()));
                 builder.setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialogInterface, int i) {
@@ -691,7 +691,7 @@ public class FileSelectorFragment extends Fragment
 
             case R.id.action_reloadMountPoints: {
                 mMountPoints = getMountPoints();
-                Toast.makeText(act, "Refreshed mount points.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(act, R.string.msg_files_refreshed_mount_points, Toast.LENGTH_SHORT).show();
                 return true;
             }
 
@@ -701,14 +701,14 @@ public class FileSelectorFragment extends Fragment
                     StringBuilder sb = new StringBuilder();
                     SimpleDateFormat formatter = new SimpleDateFormat("d MMM yyyy HH:mm:ss", Locale.US);
                     File f = selected.get(0);
-                    sb.append("Name:       ").append(f.getName()).append("\n");
+                    sb.append(act.getString(R.string.properties_name, f.getName())).append("\n");
                     if (f.isFile()) {
-                        sb.append("Size:       ").append((f.length() / 1024)).append("KB\n");
+                        sb.append(act.getString(R.string.properties_size, (f.length() / 1024))).append("\n");
                     }
-                    sb.append("Modified:   ").append(formatter.format(f.lastModified())).append("\n");
-                    sb.append("Readable:   ").append(f.canRead()).append("\n");
-                    sb.append("Writable:   ").append(f.canWrite()).append("\n");
-                    sb.append("Executable: ").append(f.canExecute()).append("\n");
+                    sb.append(act.getString(R.string.properties_modified, formatter.format(f.lastModified()))).append("\n");
+                    sb.append(act.getString(R.string.properties_readable, String.valueOf(f.canRead()))).append("\n");
+                    sb.append(act.getString(R.string.properties_writable, String.valueOf(f.canWrite()))).append("\n");
+                    sb.append(act.getString(R.string.properties_executable, String.valueOf(f.canExecute()))).append("\n");
 
                     AlertDialog.Builder builder = new AlertDialog.Builder(act);
                     builder.setTitle(R.string.dialog_file_properties_title);
@@ -737,7 +737,7 @@ public class FileSelectorFragment extends Fragment
                         if (!name.equals("") && !act.isFinishing()) {
                             File newdir = new File(mWorkingDir, name);
                             if (!newdir.mkdir()) {
-                                Toast.makeText(act, "Could not create new directory here.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(act, R.string.msg_files_could_not_create_new_directory_here, Toast.LENGTH_LONG).show();
                                 return;
                             }
                             if (mWorkingDir != null) {
@@ -769,11 +769,11 @@ public class FileSelectorFragment extends Fragment
                             File newdir = new File(mWorkingDir, name);
                             try {
                                 if (!newdir.createNewFile()) {
-                                    Toast.makeText(act, "Could not create new file here.", Toast.LENGTH_LONG).show();
+                                    Toast.makeText(act, R.string.msg_files_could_not_create_new_file_here, Toast.LENGTH_LONG).show();
                                     return;
                                 }
                             } catch (IOException e) {
-                                Toast.makeText(act, "Could not create new file here.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(act, R.string.msg_files_could_not_create_new_file_here, Toast.LENGTH_LONG).show();
                                 return;
                             }
                             if (mWorkingDir != null) {
@@ -855,8 +855,7 @@ public class FileSelectorFragment extends Fragment
                                 dest = new File(GLKConstants.getDir(act, GLKConstants.SUBDIR.GAME), src2.getName());
                             } catch (IOException e) {
                                 Toast.makeText(act,
-                                        "Can't extract temporary file '" +
-                                                src.getAbsolutePath() + "': " + e.getMessage(),
+                                        act.getString(R.string.msg_files_cant_extract_temporary_file, src.getAbsolutePath(), e.getMessage()),
                                         Toast.LENGTH_LONG).show();
                                 return true;
                             }
@@ -865,7 +864,7 @@ public class FileSelectorFragment extends Fragment
                                 dest = new File(GLKConstants.getDir(act, GLKConstants.SUBDIR.GAME), src.getName());
                             } catch (IOException e) {
                                 Toast.makeText(act,
-                                        "Can't access game directory. Check you have enabled file read / write permissions. Also check that, if you have overridden the default paths in your settings, Fabularium has read/write access to your specified path.",
+                                        R.string.msg_files_cant_access_game_directory_check_you,
                                         Toast.LENGTH_LONG).show();
                                 return true;
                             }
@@ -901,8 +900,7 @@ public class FileSelectorFragment extends Fragment
                                 dest = new File(GLKConstants.getDir(act, GLKConstants.SUBDIR.GAME), src2.getName());
                             } catch (IOException e) {
                                 Toast.makeText(act,
-                                        "Can't extract temporary file '" +
-                                                src.getAbsolutePath() + "': " + e.getMessage(),
+                                        act.getString(R.string.msg_files_cant_extract_temporary_file, src.getAbsolutePath(), e.getMessage()),
                                         Toast.LENGTH_LONG).show();
                                 return true;
                             }
@@ -911,7 +909,7 @@ public class FileSelectorFragment extends Fragment
                                 dest = new File(GLKConstants.getDir(act, GLKConstants.SUBDIR.GAME), src.getName());
                             } catch (IOException e) {
                                 Toast.makeText(act,
-                                        "Can't access game directory. Check you have enabled file read / write permissions. Also check that, if you have overridden the default paths in your settings, Fabularium has read/write access to your specified path.",
+                                        R.string.msg_files_cant_access_game_directory_check_you,
                                         Toast.LENGTH_LONG).show();
                                 return true;
                             }
@@ -1051,8 +1049,7 @@ public class FileSelectorFragment extends Fragment
                     f = ((ZipShortcut) f).extractToTempFile(act, true);
                 } catch (IOException e) {
                     Toast.makeText(act,
-                            "Can't extract temporary file '" +
-                                    f.getAbsolutePath() + "': " + e.getMessage(),
+                            act.getString(R.string.msg_files_cant_extract_temporary_file, f.getAbsolutePath(), e.getMessage()),
                             Toast.LENGTH_LONG).show();
                     return;
                 }
@@ -1160,7 +1157,7 @@ public class FileSelectorFragment extends Fragment
                 list.add(s);
             } catch (IOException e) {
                 Toast.makeText(a,
-                        "Cannot access Fabularium's root folder. Did you override it in the settings? Please check it exists and that Fabularium has read/write access to it.",
+                        R.string.msg_files_cannot_access_fabulariums_root_folder_did,
                         Toast.LENGTH_LONG).show();
             }
             try {
@@ -1169,7 +1166,7 @@ public class FileSelectorFragment extends Fragment
                 list.add(s);
             } catch (IOException e) {
                 Toast.makeText(a,
-                        "Cannot access Fabularium's game folder. Did you override it in the settings? Please check it exists and that Fabularium has read/write access to it.",
+                        R.string.msg_files_cannot_access_fabulariums_game_folder_did,
                         Toast.LENGTH_LONG).show();
             }
             try {
@@ -1178,7 +1175,7 @@ public class FileSelectorFragment extends Fragment
                 list.add(s);
             } catch (IOException e) {
                 Toast.makeText(a,
-                        "Cannot access Fabularium's game data folder. Did you override it in the settings? Please check it exists and that Fabularium has read/write access to it.",
+                        R.string.msg_files_cannot_access_fabulariums_game_data_folder,
                         Toast.LENGTH_LONG).show();
             }
             try {
@@ -1187,7 +1184,7 @@ public class FileSelectorFragment extends Fragment
                 list.add(s);
             } catch (IOException e) {
                 Toast.makeText(a,
-                        "Cannot access Fabularium's fonts folder. Did you override it in the settings? Please check it exists and that Fabularium has read/write access to it.",
+                        R.string.msg_files_cannot_access_fabulariums_fonts_folder_did,
                         Toast.LENGTH_LONG).show();
             }
             try {
@@ -1196,7 +1193,7 @@ public class FileSelectorFragment extends Fragment
                 list.add(s);
             } catch (IOException e) {
                 Toast.makeText(a,
-                        "Cannot access Fabularium's projects folder. Did you override it in the settings? Please check it exists and that Fabularium has read/write access to it.",
+                        R.string.msg_files_cannot_access_fabulariums_projects_folder_did,
                         Toast.LENGTH_LONG).show();
             }
             try {
@@ -1205,7 +1202,7 @@ public class FileSelectorFragment extends Fragment
                 list.add(s);
             } catch (IOException e) {
                 Toast.makeText(a,
-                        "Cannot access Fabularium's library folder. Did you override it in the settings? Please check it exists and that Fabularium has read/write access to it.",
+                        R.string.msg_files_cannot_access_fabulariums_library_folder_did,
                         Toast.LENGTH_LONG).show();
             }
             try {
@@ -1214,7 +1211,7 @@ public class FileSelectorFragment extends Fragment
                 list.add(s);
             } catch (IOException e) {
                 Toast.makeText(a,
-                        "Cannot access Fabularium's include folder. Did you override it in the settings? Please check it exists and that Fabularium has read/write access to it.",
+                        R.string.msg_files_cannot_access_fabulariums_include_folder_did,
                         Toast.LENGTH_LONG).show();
             }
             mAdapter = new FileListAdapter(act, list, act);
@@ -1292,8 +1289,7 @@ public class FileSelectorFragment extends Fragment
 
             if (readFailed != null) {
                 Toast.makeText(getContext(),
-                        "Couldn't read all the entries of zip file '" +
-                                zipPath + "" + "': " + readFailed,
+                        getContext().getString(R.string.msg_files_couldnt_read_all_the_entries_of, zipPath, readFailed),
                         Toast.LENGTH_LONG).show();
             }
 
@@ -1301,8 +1297,7 @@ public class FileSelectorFragment extends Fragment
                 zipFile.close();
             } catch (IOException e) {
                 Toast.makeText(getContext(),
-                        "Couldn't close the zip file '" +
-                                zipPath + "" + "': " + e.getMessage(),
+                        getContext().getString(R.string.msg_files_couldnt_close_the_zip_file, zipPath, e.getMessage()),
                         Toast.LENGTH_LONG).show();
             }
 
@@ -1371,16 +1366,14 @@ public class FileSelectorFragment extends Fragment
                 files = workingDir.listFiles();
             } catch (SecurityException e) {
                 // If a security manager exists and its checkRead(String) method denies read access to the directory
-                Toast.makeText(getContext(), "Cannot list contents of '" + workingDir.getAbsolutePath() + "" +
-                                "' as according to Android, your security manager has denied read access to this directory.",
+                Toast.makeText(getContext(), getContext().getString(R.string.msg_files_cannot_list_contents_of_as_according, workingDir.getAbsolutePath()),
                         Toast.LENGTH_LONG).show();
                 return;
             }
 
             if (files == null) {
                 // Abstract pathname does not denote a directory, or an I/O error occurred.
-                Toast.makeText(getContext(), "Cannot list contents of '" + workingDir.getAbsolutePath() + "" +
-                                "' as according to Android either this path does not denote a directory, or an I/O error occurred.",
+                Toast.makeText(getContext(), getContext().getString(R.string.msg_files_cannot_list_contents_of_as_according_2, workingDir.getAbsolutePath()),
                         Toast.LENGTH_LONG).show();
                 return;
             }
@@ -1452,16 +1445,16 @@ public class FileSelectorFragment extends Fragment
             return;
         }
         if (mGameUtilReceiver == null) {
-            Toast.makeText(act, "Error: Can't perform action on file as service failed to initialise.",
+            Toast.makeText(act, R.string.msg_files_error_cant_perform_action_on_file,
                     Toast.LENGTH_LONG).show();
             return;
         }
         if (!f.exists()) {
-            Toast.makeText(act, "Error: File doesn't exist.", Toast.LENGTH_LONG).show();
+            Toast.makeText(act, R.string.msg_files_error_file_doesnt_exist, Toast.LENGTH_LONG).show();
             return;
         }
         if (!f.isFile()) {
-            Toast.makeText(act, "Error: That's not a file.", Toast.LENGTH_LONG).show();
+            Toast.makeText(act, R.string.msg_files_error_thats_not_a_file, Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -1479,7 +1472,7 @@ public class FileSelectorFragment extends Fragment
                     args = "agt2agx " + path2;
                 } else {
                     Toast.makeText(act,
-                            "That doesn't seem to be an AGT file - no extension.",
+                            R.string.msg_files_that_doesnt_seem_to_be_an,
                             Toast.LENGTH_LONG).show();
                 }
                 break;
@@ -1514,7 +1507,7 @@ public class FileSelectorFragment extends Fragment
         switch (tag) {
             case AUTO_COPY_TAG:
                 if (results == null) {
-                    Toast.makeText(getContext(), "Could not add any games. Check fab.log for more information.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getContext(), R.string.msg_files_could_not_add_any_games_check, Toast.LENGTH_LONG).show();
                     return;
                 }
 
@@ -1526,15 +1519,14 @@ public class FileSelectorFragment extends Fragment
                 }
 
                 if (nCopied != results.length) {
-                    String msg = "Could not add all games - added " + nCopied +
-                            " of " + results.length + ". Check fab.log for more information.";
+                    String msg = act.getString(R.string.msg_files_add_games_partial, nCopied, results.length);
                     Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
                 }
                 break;
 
             case MANUAL_COPY_TAG:
                 if (results == null) {
-                    Toast.makeText(getContext(), "Could not add any games. Check fab.log for more information.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getContext(), R.string.msg_files_could_not_add_any_games_check, Toast.LENGTH_LONG).show();
                     return;
                 }
 
@@ -1546,15 +1538,14 @@ public class FileSelectorFragment extends Fragment
                 }
 
                 if (nCopied != results.length) {
-                    String msg = "Could not add all games - added " + nCopied +
-                            " of " + results.length + ". Check fab.log for more information.";
+                    String msg = act.getString(R.string.msg_files_add_games_partial, nCopied, results.length);
                     Toast.makeText(getContext(), msg, Toast.LENGTH_LONG).show();
                 }
                 break;
 
             case NORMAL_COPY_TAG:
                 if (results == null) {
-                    Toast.makeText(getContext(), "Could not copy any items. Check fab.log for more information.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(getContext(), R.string.msg_files_could_not_copy_any_items_check, Toast.LENGTH_LONG).show();
                     return;
                 }
 
@@ -1566,10 +1557,9 @@ public class FileSelectorFragment extends Fragment
 
                 String msg;
                 if (nCopied != results.length) {
-                    msg = "Could not copy all items - only copied " + nCopied +
-                            " of " + results.length + ". Check fab.log for more information.";
+                    msg = act.getString(R.string.msg_files_copy_partial, nCopied, results.length);
                 } else {
-                    msg = "Copied " + nCopied + " item(s).";
+                    msg = act.getString(R.string.msg_files_copied, nCopied);
                 }
                 Toast.makeText(act, msg, Toast.LENGTH_LONG).show();
                 break;
@@ -1603,7 +1593,7 @@ public class FileSelectorFragment extends Fragment
             return;
         }
         if (results == null) {
-            Toast.makeText(getContext(), "Could not rename any items. Check fab.log for more information.", Toast.LENGTH_LONG).show();
+            Toast.makeText(getContext(), R.string.msg_files_could_not_rename_any_items_check, Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -1615,10 +1605,9 @@ public class FileSelectorFragment extends Fragment
 
         String msg;
         if (nRenamed != results.length) {
-            msg = "Could not rename all items - only renamed " + nRenamed +
-                    " of " + results.length + ". Check fab.log for more information.";
+            msg = act.getString(R.string.msg_files_rename_partial, nRenamed, results.length);
         } else {
-            msg = "Renamed " + nRenamed + " item(s).";
+            msg = act.getString(R.string.msg_files_renamed, nRenamed);
         }
         Toast.makeText(act, msg, Toast.LENGTH_LONG).show();
 
@@ -1637,7 +1626,7 @@ public class FileSelectorFragment extends Fragment
             return;
         }
         if (results == null) {
-            Toast.makeText(getContext(), "Could not unzip any files. Check fab.log for more information.", Toast.LENGTH_LONG).show();
+            Toast.makeText(getContext(), R.string.msg_files_could_not_unzip_any_files_check, Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -1649,10 +1638,9 @@ public class FileSelectorFragment extends Fragment
 
         String msg;
         if (nUnzipped != results.length) {
-            msg = "Could not unzip all files - only unzipped " + nUnzipped +
-                    " of " + results.length + ". Check fab.log for more information.";
+            msg = act.getString(R.string.msg_files_unzip_partial, nUnzipped, results.length);
         } else {
-            msg = "Unzipped " + nUnzipped + " file(s).";
+            msg = act.getString(R.string.msg_files_unzipped, nUnzipped);
         }
         Toast.makeText(act, msg, Toast.LENGTH_LONG).show();
 
@@ -1671,7 +1659,7 @@ public class FileSelectorFragment extends Fragment
         if (mWorkingDir != null) {
             loadFileList(mWorkingDir);
         }
-        Toast.makeText(act, nDeleted + " item(s) deleted.", Toast.LENGTH_LONG).show();
+        Toast.makeText(act, act.getString(R.string.msg_files_item_s_deleted, nDeleted), Toast.LENGTH_LONG).show();
     }
 
     private enum DISPLAY_TYPE {

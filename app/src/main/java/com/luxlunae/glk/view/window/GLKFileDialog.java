@@ -125,23 +125,23 @@ public class GLKFileDialog extends DialogFragment {
         final File f;
         final String dir = m.mGameDataPath;
         final String ext;
-        final String dialogTitle;
+        final int dialogTitle;
         switch (fType) {
             case GLKConstants.fileusage_SavedGame:
                 ext = GLKConstants.GLK_SAVE_EXT;
-                dialogTitle = (fmode == GLKConstants.filemode_Read) ? "Restore game" : "Save game";
+                dialogTitle = (fmode == GLKConstants.filemode_Read) ? R.string.title_restore_game : R.string.title_save_game;
                 break;
             case GLKConstants.fileusage_Transcript:
                 ext = GLKConstants.GLK_TRANSCRIPT_EXT;
-                dialogTitle = (fmode == GLKConstants.filemode_Read) ? "Load transcript" : "Save transcript";
+                dialogTitle = (fmode == GLKConstants.filemode_Read) ? R.string.title_load_transcript : R.string.title_save_transcript;
                 break;
             case GLKConstants.fileusage_InputRecord:
                 ext = GLKConstants.GLK_INPUT_RECORD_EXT;
-                dialogTitle = (fmode == GLKConstants.filemode_Read) ? "Load input record" : "Save input record";
+                dialogTitle = (fmode == GLKConstants.filemode_Read) ? R.string.title_load_input_record : R.string.title_save_input_record;
                 break;
             case GLKConstants.fileusage_Data:
                 ext = GLKConstants.GLK_DATA_EXT;
-                dialogTitle = (fmode == GLKConstants.filemode_Read) ? "Load data" : "Save data";
+                dialogTitle = (fmode == GLKConstants.filemode_Read) ? R.string.title_load_data : R.string.title_save_data;
                 break;
             default:
                 GLKLogger.error("GLKFileDialog: called with unrecognised file type.");
@@ -243,7 +243,7 @@ public class GLKFileDialog extends DialogFragment {
                                     File dst = new File(src.getParent(), name + ext);
                                     if (dst.exists()) {
                                         Toast.makeText(act,
-                                                "That name is already taken - try something else.",
+                                                R.string.msg_filedialog_that_name_is_already_taken_try,
                                                 Toast.LENGTH_LONG).show();
                                     } else {
                                         if (src.renameTo(dst)) {
@@ -251,7 +251,7 @@ public class GLKFileDialog extends DialogFragment {
                                             mAdapter.notifyDataSetInvalidated();
                                         } else {
                                             Toast.makeText(act,
-                                                    "Failed to rename file.",
+                                                    R.string.msg_filedialog_failed_to_rename_file,
                                                     Toast.LENGTH_LONG).show();
                                         }
                                     }
@@ -267,7 +267,7 @@ public class GLKFileDialog extends DialogFragment {
                     } else if (viewId == R.id.GlkFileDelete) {
                         AlertDialog.Builder builder = new AlertDialog.Builder(act);
                         builder.setTitle(R.string.dialog_delete_file_title);
-                        builder.setMessage("Are you sure you want to delete '" + item.mName + "'?");
+                        builder.setMessage(act.getString(R.string.msg_filedialog_are_you_sure_you_want_to, item.mName));
                         builder.setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialogInterface, int i) {
@@ -276,7 +276,7 @@ public class GLKFileDialog extends DialogFragment {
                                     mAdapter.notifyDataSetInvalidated();
                                 } else {
                                     Toast.makeText(act,
-                                            "Failed to delete file.",
+                                            R.string.msg_filedialog_failed_to_delete_file,
                                             Toast.LENGTH_LONG).show();
                                 }
                             }
@@ -303,7 +303,7 @@ public class GLKFileDialog extends DialogFragment {
 
         // Only add the NEW button if the file will have write access
         if (fmode != GLKConstants.filemode_Read) {
-            builder.setPositiveButton("NEW", new DialogInterface.OnClickListener() {
+            builder.setPositiveButton(R.string.msg_filedialog_new, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface dialog, int id) {
                     // User clicked OK button
                     mFilePath = dir + newName;
@@ -316,7 +316,7 @@ public class GLKFileDialog extends DialogFragment {
         }
 
         // Always add a CANCEL button
-        builder.setNegativeButton("CANCEL", new DialogInterface.OnClickListener() {
+        builder.setNegativeButton(R.string.dialog_cancel, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface dialog, int id) {
                 // User cancelled the dialog
                 if (mListener != null) {

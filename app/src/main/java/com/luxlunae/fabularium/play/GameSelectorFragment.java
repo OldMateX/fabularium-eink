@@ -358,8 +358,7 @@ public class GameSelectorFragment extends Fragment
                 // Reset fab.ini to the latest defaults
                 AlertDialog.Builder builder = new AlertDialog.Builder(act);
                 builder.setTitle(R.string.dialog_reset_config);
-                builder.setMessage("About to reset Fabularium's config files to their default settings. " +
-                        "If you want to preserve any custom settings, please back up those files before proceeding. Ready?");
+                builder.setMessage(R.string.msg_library_about_to_reset_fabulariums_config_files);
                 builder.setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialogInterface, int i) {
@@ -378,9 +377,9 @@ public class GameSelectorFragment extends Fragment
                                 f = new File(path);
                                 f.delete();
                                 ((MainActivity) act).copyCoreAssets();
-                                Toast.makeText(act, "Config files reset.", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(act, R.string.msg_library_config_files_reset, Toast.LENGTH_SHORT).show();
                             } catch (IOException e) {
-                                Toast.makeText(act, "Could not reset config files: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                Toast.makeText(act, act.getString(R.string.msg_library_could_not_reset_config_files, e.getMessage()), Toast.LENGTH_LONG).show();
                             }
                         }
                     }
@@ -399,8 +398,7 @@ public class GameSelectorFragment extends Fragment
                 // Reset the ADRIFT runtime library to the latest defaults
                 AlertDialog.Builder builder = new AlertDialog.Builder(act);
                 builder.setTitle(R.string.dialog_reset_adrift);
-                builder.setMessage("About to reset the ADRIFT 5 library (StandardLibrary.amf) used by Bebek to the latest default. " +
-                        "If you want to preserve any custom changes, please back up that file before proceeding. Ready?");
+                builder.setMessage(R.string.msg_library_about_to_reset_the_adrift_5);
                 builder.setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialogInterface, int i) {
@@ -410,9 +408,9 @@ public class GameSelectorFragment extends Fragment
                                 File f = new File(path);
                                 f.delete();
                                 ((MainActivity) act).copyCoreAssets();
-                                Toast.makeText(act, "Standard ADRIFT 5 library reset.", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(act, R.string.msg_library_standard_adrift_5_library_reset, Toast.LENGTH_SHORT).show();
                             } catch (IOException e) {
-                                Toast.makeText(act, "Could not reset standard ADRIFT 5 library: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                Toast.makeText(act, act.getString(R.string.msg_library_could_not_reset_standard_adrift_5, e.getMessage()), Toast.LENGTH_LONG).show();
                             }
                         }
                     }
@@ -447,7 +445,7 @@ public class GameSelectorFragment extends Fragment
                 SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(act);
                 String metadataUrl = sharedPref.getString(PreferencesActivity.KEY_PREF_SERVER_URL, METADATA_DEF_SERVER_IFID);
                 if (metadataUrl.equals("")) {
-                    Toast.makeText(act, "Metadata server url in settings is blank.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(act, R.string.msg_library_metadata_server_url_in_settings_is, Toast.LENGTH_LONG).show();
                     return true;
                 }
                 SQLiteDatabase dbReader = mDbHelper.getReadableDatabase();
@@ -463,7 +461,7 @@ public class GameSelectorFragment extends Fragment
                 allCursor.close();
                 dbReader.close();
                 if (count == 0) {
-                    Toast.makeText(act, "No games in the library.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(act, R.string.msg_library_no_games_in_the_library, Toast.LENGTH_SHORT).show();
                     return true;
                 }
                 AsyncProgressFragment f = new AsyncProgressFragment();
@@ -485,7 +483,7 @@ public class GameSelectorFragment extends Fragment
                 SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(act);
                 String metadataUrl = sharedPref.getString(PreferencesActivity.KEY_PREF_SERVER_URL, METADATA_DEF_SERVER_IFID);
                 if (metadataUrl.equals("")) {
-                    Toast.makeText(act, "Metadata server url in settings is blank.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(act, R.string.msg_library_metadata_server_url_in_settings_is, Toast.LENGTH_LONG).show();
                     return true;
                 }
                 SQLiteDatabase dbReader = mDbHelper.getReadableDatabase();
@@ -498,7 +496,7 @@ public class GameSelectorFragment extends Fragment
                 if (count == 0) {
                     missingCursor.close();
                     dbReader.close();
-                    Toast.makeText(act, "No games missing metadata.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(act, R.string.msg_library_no_games_missing_metadata, Toast.LENGTH_SHORT).show();
                     return true;
                 }
                 IFictionRecord[] missingRecords = new IFictionRecord[count];
@@ -543,13 +541,13 @@ public class GameSelectorFragment extends Fragment
         IFictionRecord ifr = IFictionDbHelper.get(ifid, dbReader);
         dbReader.close();
         if (ifr == null) {
-            Toast.makeText(getActivity(), "Cannot find IFID " + ifid + " in the database.  You need to refresh it.",
+            Toast.makeText(getActivity(), getActivity().getString(R.string.msg_library_cannot_find_ifid_in_the_database, ifid),
                     Toast.LENGTH_LONG).show();
             return;
         }
         File f = new File(ifr.file_path);
         if (!f.exists()) {
-            Toast.makeText(getActivity(), "Cannot load game, file " + ifr.file_path + " doesn't exist.  You need to refresh the database.",
+            Toast.makeText(getActivity(), getActivity().getString(R.string.msg_library_cannot_load_game_file_doesnt_exist, ifr.file_path),
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -605,7 +603,7 @@ public class GameSelectorFragment extends Fragment
                 IFictionRecord ifr = IFictionDbHelper.get(ifid, dbReader);
                 dbReader.close();
                 if (ifr == null) {
-                    Toast.makeText(act, "Cannot find IFID " + ifid + " in the database.  You need to refresh it.",
+                    Toast.makeText(act, act.getString(R.string.msg_library_cannot_find_ifid_in_the_database, ifid),
                             Toast.LENGTH_LONG).show();
                     return true;
                 }
@@ -628,7 +626,7 @@ public class GameSelectorFragment extends Fragment
                 SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(act);
                 String metadataUrl = sharedPref.getString(PreferencesActivity.KEY_PREF_SERVER_URL, METADATA_DEF_SERVER_IFID);
                 if (metadataUrl.equals("")) {
-                    Toast.makeText(act, "Metadata server url in the settings is blank. Please specify it, then rerun this command.",
+                    Toast.makeText(act, R.string.msg_library_metadata_server_url_in_the_settings,
                             Toast.LENGTH_LONG).show();
                     return true;
                 }
@@ -639,7 +637,7 @@ public class GameSelectorFragment extends Fragment
                 IFictionRecord ifr = IFictionDbHelper.get(ifid, dbReader);
                 dbReader.close();
                 if (ifr == null) {
-                    Toast.makeText(act, "Cannot find IFID " + ifid + " in the database.  You need to refresh it.",
+                    Toast.makeText(act, act.getString(R.string.msg_library_cannot_find_ifid_in_the_database, ifid),
                             Toast.LENGTH_LONG).show();
                     return true;
                 }
@@ -661,7 +659,7 @@ public class GameSelectorFragment extends Fragment
                 dbReader.close();
                 File gameDir = (ifr != null) ? EinkCover.gameDataDir(act, ifr.file_path) : null;
                 if (gameDir == null) {
-                    Toast.makeText(act, "Cannot find this game's data folder. You need to refresh the database.",
+                    Toast.makeText(act, R.string.msg_library_cannot_find_this_games_data_folder,
                             Toast.LENGTH_LONG).show();
                     return true;
                 }
@@ -677,16 +675,15 @@ public class GameSelectorFragment extends Fragment
 
                 AlertDialog.Builder builder = new AlertDialog.Builder(act);
                 builder.setTitle(R.string.dialog_remove_game_title);
-                builder.setMessage("About to remove '" + title +
-                        "' from your game library. This will also delete any downloaded metadata.");
+                builder.setMessage(act.getString(R.string.msg_library_about_to_remove_from_your_game, title));
                 builder.setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialogInterface, int i) {
                         boolean ret = mDbHelper.deleteGameMetaData(ifid);
                         if (!act.isFinishing()) {
                             Toast.makeText(act,
-                                    ret ? "Removed '" + title + "' from the game library." :
-                                            "Could not remove '" + title + "' from the game library.",
+                                    act.getString(ret ? R.string.msg_library_removed :
+                                            R.string.msg_library_not_removed, title),
                                     Toast.LENGTH_LONG).show();
                             restartLoader();
                         }
@@ -888,16 +885,14 @@ public class GameSelectorFragment extends Fragment
         }
         String msg;
         if (singleGame) {
-            msg = (r.processed > 0) ? "E-ink cover created."
-                    : (r.failed > 0) ? "Couldn't create the e-ink cover (the cover image couldn't be read or saved)."
-                    : "This game has no cover image.";
+            msg = act.getString((r.processed > 0) ? R.string.msg_cover_created
+                    : (r.failed > 0) ? R.string.msg_cover_failed
+                    : R.string.msg_cover_none);
         } else {
-            msg = "Processed: " + r.processed + "\n"
-                    + "Skipped:   " + r.skipped + "  (no cover, or already up to date)\n"
-                    + "Failed:    " + r.failed;
+            msg = act.getString(R.string.msg_cover_summary, r.processed, r.skipped, r.failed);
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(act);
-        builder.setTitle(singleGame ? "Create E-ink Cover" : "Create E-ink Covers");
+        builder.setTitle(singleGame ? R.string.title_create_eink_cover : R.string.title_create_eink_covers);
         builder.setMessage(msg);
         builder.setPositiveButton(R.string.dialog_ok, (d, which) -> {
             if (r.processed > 0 && ThemePrefs.isEInk(act)) {
@@ -917,7 +912,7 @@ public class GameSelectorFragment extends Fragment
         }
 
         if (ifrs == null) {
-            Toast.makeText(act, "Could not download any metadata: " + lastErrorMsg, Toast.LENGTH_LONG).show();
+            Toast.makeText(act, act.getString(R.string.msg_library_could_not_download_any_metadata, lastErrorMsg), Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -941,9 +936,9 @@ public class GameSelectorFragment extends Fragment
             FabLogger.error("Unable to download all the metadata: " + lastErrorMsg);
             int failed = ifrs.length - nDone;
             new AlertDialog.Builder(act)
-                .setTitle(failed + " game(s) failed to update")
+                .setTitle(act.getString(R.string.msg_library_game_s_failed_to_update, failed))
                 .setMessage(lastErrorMsg)
-                .setPositiveButton("OK", null)
+                .setPositiveButton(R.string.dialog_ok, null)
                 .show();
         }   
     }

@@ -92,15 +92,15 @@ public class TextEditorView extends ScrollView {
                 // Alert user and truncate string to safe limit
                 // TODO: Is there a way to workaround this bug and actually show the full file?
                 AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-                builder.setTitle("Android O bug")
+                builder.setTitle(R.string.msg_editor_android_o_bug)
                         .setMessage(R.string.ANDROID_SET_TEXT_BUG_EXPLANATION)
-                        .setPositiveButton("TRUNCATE", new DialogInterface.OnClickListener() {
+                        .setPositiveButton(R.string.msg_editor_truncate, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialogInterface, int i) {
                                 mEditText.setText(text.subSequence(0, 170000));
                             }
                         })
-                        .setNegativeButton("DON'T TRUNCATE (MIGHT CRASH)", new DialogInterface.OnClickListener() {
+                        .setNegativeButton(R.string.msg_editor_dont_truncate_might_crash, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialogInterface, int i) {
                                 mEditText.setText(text);
@@ -117,12 +117,12 @@ public class TextEditorView extends ScrollView {
             // We've been occasionally receiving TransactionTooLargeException crash reports when
             // setText gets called above, so try to catch those gracefully here and tell the user what's happening
             Toast.makeText(getContext(),
-                    "I can't load the file into the text editor as it is too large. Sorry!",
+                    R.string.msg_editor_i_cant_load_the_file_into,
                     Toast.LENGTH_LONG).show();
         } catch (OutOfMemoryError e) {
             // We've also been occasionally getting OutOfMemoryError crash reports...
             Toast.makeText(getContext(),
-                    "You don't have sufficient free memory available to load this file into the text editor. Sorry!",
+                    R.string.msg_editor_you_dont_have_sufficient_free_memory,
                     Toast.LENGTH_LONG).show();
         }
     }

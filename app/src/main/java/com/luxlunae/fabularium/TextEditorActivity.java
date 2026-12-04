@@ -289,9 +289,9 @@ public class TextEditorActivity extends AppCompatActivity {
                         writer.write(mTextEditor.getText().toString());
                         writer.flush();
                         writer.close();
-                        Toast.makeText(this, "Saved " + mTextFile.getName(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, this.getString(R.string.msg_editor_saved, mTextFile.getName()), Toast.LENGTH_SHORT).show();
                     } catch (IOException e) {
-                        Toast.makeText(this, "Error: could not save " + mTextFile.getName(), Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, this.getString(R.string.msg_editor_error_could_not_save, mTextFile.getName()), Toast.LENGTH_LONG).show();
                         return false;
                     }
                 }
@@ -347,7 +347,7 @@ public class TextEditorActivity extends AppCompatActivity {
                     File gameFile = new File(mGamePath);
                     if (!gameFile.exists()) {
                         Toast.makeText(this,
-                                "The game file " + mGamePath + " doesn't exist. Try compiling the source code first, then run this command again.",
+                                this.getString(R.string.msg_editor_the_game_file_doesnt_exist_try, mGamePath),
                                 Toast.LENGTH_LONG).show();
                     } else {
                         Intent intent = new Intent(this, GLKActivity.class);
@@ -375,7 +375,7 @@ public class TextEditorActivity extends AppCompatActivity {
                 return true;
 
             case R.id.action_goto_line:
-                Toast.makeText(this, "TODO: goto line", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.msg_editor_todo_goto_line, Toast.LENGTH_LONG).show();
 
             default:
                 // If we got here, the user's action was not recognized.
@@ -397,9 +397,9 @@ public class TextEditorActivity extends AppCompatActivity {
                     // command was successful or not (also consider making title
                     // green or red)
                     AlertDialog.Builder builder = new AlertDialog.Builder(act);
-                    builder.setTitle(resultVal != 0 ? "Error" : "Success")
+                    builder.setTitle(resultVal != 0 ? R.string.title_error : R.string.title_success)
                             .setMessage(resMsg)
-                            .setPositiveButton("GOT IT", new DialogInterface.OnClickListener() {
+                            .setPositiveButton(R.string.msg_editor_got_it, new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface dialog, int id) {
                                     // User closed the dialog
                                 }
@@ -439,7 +439,7 @@ public class TextEditorActivity extends AppCompatActivity {
 
         private boolean saveFile() {
             if (mTextfile == null) {
-                Toast.makeText(getContext(), "Error: could not save", Toast.LENGTH_LONG).show();
+                Toast.makeText(getContext(), R.string.msg_editor_error_could_not_save_2, Toast.LENGTH_LONG).show();
                 return false;
             }
             try {
@@ -447,9 +447,9 @@ public class TextEditorActivity extends AppCompatActivity {
                 writer.write(mTextEditor.getText().toString());
                 writer.flush();
                 writer.close();
-                Toast.makeText(getContext(), "Saved " + mTextfile.getName(), Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getContext().getString(R.string.msg_editor_saved, mTextfile.getName()), Toast.LENGTH_SHORT).show();
             } catch (IOException e) {
-                Toast.makeText(getContext(), "Error: could not save " + mTextfile.getName(), Toast.LENGTH_LONG).show();
+                Toast.makeText(getContext(), getContext().getString(R.string.msg_editor_error_could_not_save, mTextfile.getName()), Toast.LENGTH_LONG).show();
                 return false;
             }
             return true;

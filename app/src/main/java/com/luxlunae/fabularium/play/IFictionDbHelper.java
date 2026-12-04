@@ -19,6 +19,7 @@
  */
 package com.luxlunae.fabularium.play;
 
+import com.luxlunae.fabularium.R;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
@@ -243,7 +244,7 @@ public class IFictionDbHelper extends SQLiteOpenHelper implements AsyncProgressF
                 put(ifr, db);
                 FabLogger.debug("  => Appears to be a valid game - saved metadata back to database!");
                 if (fr != null) {
-                    Toast.makeText(fr.getContext(), "Saved metadata (babel says game format is '" + ifr.format + "')", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(fr.getContext(), fr.getContext().getString(R.string.msg_metadata_saved_metadata_babel_says_game_format, ifr.format), Toast.LENGTH_SHORT).show();
                 }
             }
             // ← NEW: keep GameData/<game>/info.ini and the database in step. Edits made to the

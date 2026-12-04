@@ -284,7 +284,7 @@ public class MainActivity extends AppCompatActivity
             f.copyAssets(getResources(), this, getResources().getAssets(), assetDirs);
         } catch (@NonNull IOException | SecurityException e) {
             Toast.makeText(this,
-                    "Could not create one or more assets. Please check you have granted file read/write permissions and try again. If you have overridden any default paths in your settings, also check Fabularium can read/write to those paths.",
+                    R.string.msg_main_could_not_create_one_or_more,
                     Toast.LENGTH_LONG).show();
         }
     }

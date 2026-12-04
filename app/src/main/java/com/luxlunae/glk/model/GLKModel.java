@@ -19,6 +19,7 @@
  */
 package com.luxlunae.glk.model;
 
+import com.luxlunae.fabularium.R;
 import android.app.Application;
 import android.app.FragmentManager;
 import androidx.lifecycle.AndroidViewModel;
@@ -577,7 +578,7 @@ public class GLKModel extends AndroidViewModel {
             mAutoSave.setDirectory(mGameDataPath);   // ← NEW   
         } catch (IOException e) {
             Toast.makeText(getApplicationContext(),
-                    "Warning: Could not access game data directory. You will not be able to save, restore, etc. for this play session. Please check you have granted file read/write permissions and try again, If you have overridden any default paths in your settings, also check those paths exist and Fabularium has read/write access to them.",
+                    R.string.msg_game_warning_could_not_access_game_data,
                     Toast.LENGTH_LONG).show();
             GLKLogger.warn("Cannot access game data directory. Check you have enabled file read / write permissions. If you have overridden the default path, also check Fabularium has read/write access to your specified path.");
         }
@@ -823,8 +824,7 @@ public class GLKModel extends AndroidViewModel {
         if (mGameDataPath != null) {
             if (!GLKUtils.makeDir(mGameDataPath)) {
                 Toast.makeText(getApplicationContext(),
-                        "Warning: Could not access game data directory " + mGameDataPath +
-                                ". You will not be able to save, restore, etc. for this play session. Please check you have granted file read/write permissions and try again, If you have overridden any default paths in your settings, also check Fabularium has read/write access to those paths.",
+                        getApplicationContext().getString(R.string.msg_game_warning_could_not_access_game_data_2, mGameDataPath),
                         Toast.LENGTH_LONG).show();
                 return;
             }
@@ -898,13 +898,13 @@ public class GLKModel extends AndroidViewModel {
         mCommandBoardOffReason = null;
         String cbName = !mCommandBoardPref.isEmpty() ? mCommandBoardPref : mCommandBoardName;
         if (!mCommandBoardPrefOn) {
-            mCommandBoardOffReason = "Command board is turned off in Settings \u2192 User Input.";
+            mCommandBoardOffReason = getApplicationContext().getString(R.string.msg_commandboard_off_settings);
         } else if ("off".equalsIgnoreCase(cbName)) {
-            mCommandBoardOffReason = "Command board is turned off by \"commandboard off\" in fab.ini (or this game's .ini).";
+            mCommandBoardOffReason = getApplicationContext().getString(R.string.msg_commandboard_off_ini);
         } else {
             mCommandBoard = CommandBoardConfig.choose(CommandBoardConfig.parse(getApplicationContext()), cbName);
             if (mCommandBoard == null) {
-                mCommandBoardOffReason = "No command board: " + CommandBoardConfig.INI_NAME + " is missing or has no boards.";
+                mCommandBoardOffReason = getApplicationContext().getString(R.string.msg_commandboard_missing, CommandBoardConfig.INI_NAME);
             }
         }
         GLKLogger.debug((mCommandBoard != null) ? "Command board: [" + mCommandBoard.name + "]" : mCommandBoardOffReason);

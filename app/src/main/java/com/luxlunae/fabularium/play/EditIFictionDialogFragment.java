@@ -112,7 +112,7 @@ public class EditIFictionDialogFragment extends DialogFragment {
             public void onClick(DialogInterface dialog, int which) {
                 String ifid = etIFID.getText().toString();
                 if (ifid.equals("")) {
-                    Toast.makeText(context, "Could not save metadata - you didn't specify the IFID.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(context, R.string.msg_metadata_could_not_save_metadata_you_didnt, Toast.LENGTH_SHORT).show();
                     return;
                 }
                 mIfr.ifids = new String[1];
@@ -120,14 +120,14 @@ public class EditIFictionDialogFragment extends DialogFragment {
 
                 String title = etTitle.getText().toString();
                 if (title.equals("")) {
-                    Toast.makeText(context, "Could not save metadata - you didn't specify a title.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(context, R.string.msg_metadata_could_not_save_metadata_you_didnt_2, Toast.LENGTH_SHORT).show();
                     return;
                 }
                 mIfr.title = title;
 
                 String format = sb.toString();
                 if (format.equals("")) {
-                    Toast.makeText(context, "Could not save metadata - you didn't choose a format.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(context, R.string.msg_metadata_could_not_save_metadata_you_didnt_3, Toast.LENGTH_SHORT).show();
                     return;
                 }
                 mIfr.format = format;
@@ -137,9 +137,9 @@ public class EditIFictionDialogFragment extends DialogFragment {
                 SQLiteDatabase dbWrite = mDbHelper.getWritableDatabase();
                 if (IFictionDbHelper.put(mIfr, dbWrite)) {
                     GameInfoSync.write(context, mIfr, true);   // ← NEW: the edit goes into info.ini too
-                    Toast.makeText(context, "Saved metadata for IFID " + mIfr.ifids[0] + ".", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(context, context.getString(R.string.msg_metadata_saved_metadata_for_ifid, mIfr.ifids[0]), Toast.LENGTH_SHORT).show();
                 } else {
-                    Toast.makeText(context, "Could not save metadata - failed to write to database.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(context, R.string.msg_metadata_could_not_save_metadata_failed_to, Toast.LENGTH_SHORT).show();
                 }
             }
         });

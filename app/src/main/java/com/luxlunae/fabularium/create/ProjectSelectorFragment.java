@@ -321,7 +321,7 @@ public class ProjectSelectorFragment extends Fragment
         dbReader.close();
         if (pr == null) {
             Toast.makeText(act,
-                    "Cannot find project " + projid + " in the database.  You need to refresh it.",
+                    act.getString(R.string.msg_project_cannot_find_project_in_the_database, projid),
                     Toast.LENGTH_LONG).show();
             return true;
         }

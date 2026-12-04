@@ -770,6 +770,7 @@ Intent intent = getIntent();
         String when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                 .format(new Date(mModel.mAutoSave.saveTime()));
         mRestoreDialog = new AlertDialog.Builder(this, R.style.Theme_Fabularium_EInk_Dialog)
+                .setIcon(R.drawable.ic_folder_black_24dp)
                 .setTitle(R.string.glk_autorestore_title)
                 .setMessage(getString(R.string.glk_autorestore_message, when))
                 .setCancelable(false)
@@ -1072,7 +1073,7 @@ Intent intent = getIntent();
                 if (mScreen != null) {
                     mDebuggingMode = !mDebuggingMode;
                     Toast.makeText(mScreen.getContext(),
-                            "Debugging mode is now ".concat((mDebuggingMode ? "on" : "off")), Toast.LENGTH_SHORT).show();
+                            mDebuggingMode ? R.string.msg_game_debug_on : R.string.msg_game_debug_off, Toast.LENGTH_SHORT).show();
                 }
             } else if (ch == GLKConstants.FAB_KEY_NEXT) {
                 if (mKeyboardView != null) {
