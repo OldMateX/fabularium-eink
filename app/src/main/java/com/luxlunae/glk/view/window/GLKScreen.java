@@ -171,7 +171,6 @@ public class GLKScreen extends LinearLayout {
     private void initialise() {
         setBackgroundColor(GLKConstants.EMPTY_SCREEN_COLOR);
         setId(GLKConstants.NULL);
-        setKeepScreenOn(true);
     }
 
     public void setResizeCallback(@Nullable GLKScreenResizeCallback callback) {
@@ -233,7 +232,6 @@ public class GLKScreen extends LinearLayout {
 
         mRootWin = null;
         mWindows.clear();
-        setKeepScreenOn(false);
         removeAllViews();
     }
 
