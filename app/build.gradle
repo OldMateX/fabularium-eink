@@ -18,6 +18,7 @@ android {
         applicationId 'io.github.oldmatex.fabularium.eink'
         minSdk 19
         targetSdk 28
+        multiDexEnabled true   // over 64K methods; Android 4.4 also needs the library below
     }
 
     signingConfigs {
@@ -53,6 +54,7 @@ android {
 
 dependencies {
     implementation 'androidx.annotation:annotation:1.7.0'
+    implementation 'androidx.multidex:multidex:2.0.1'
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.core:core:1.12.0'
     implementation 'androidx.lifecycle:lifecycle-extensions:2.2.0'
