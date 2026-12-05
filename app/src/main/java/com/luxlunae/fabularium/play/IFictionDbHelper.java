@@ -54,7 +54,8 @@ public class IFictionDbHelper extends SQLiteOpenHelper implements AsyncProgressF
             IFictionEntry._ID,
             IFictionEntry.COLUMN_NAME_ENTRY_ID,
             IFictionEntry.COLUMN_NAME_TITLE,
-            IFictionEntry.COLUMN_NAME_AUTHOR   // ← NEW: column 3, shown under the title in the list / grid
+            IFictionEntry.COLUMN_NAME_AUTHOR,  // ← NEW: column 3, shown under the title in the list / grid
+            IFictionEntry.COLUMN_NAME_GAME_PATH   // column 4, used to load the cover
     };
     static final String[] PROJ_ALL = {
             IFictionEntry.COLUMN_NAME_ENTRY_ID,

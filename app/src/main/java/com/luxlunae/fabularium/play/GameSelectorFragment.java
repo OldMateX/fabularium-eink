@@ -824,10 +824,10 @@ public class GameSelectorFragment extends Fragment
                 }
                 textView.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
 
-                SQLiteDatabase dbReader = mDbHelper.getReadableDatabase();
-                IFictionRecord ifr = IFictionDbHelper.get(ifid, dbReader);
-                dbReader.close();
-                String filePath = (ifr != null) ? ifr.file_path : ifid;
+                // The path comes with the list query (PROJ_SUMMARY column 4), so no database
+                // read per cover while scrolling
+                String path = cursor.getString(4);
+                String filePath = (path != null) ? path : ifid;
                 // Argument order is (ifid, filePath): these were swapped, so the instant cache path never hit
                 AsyncLoaders.loadBitmap(ifid, filePath, textView, getContext(), mDefaultIcon, mIconWidth, mIconHeight);
             }
