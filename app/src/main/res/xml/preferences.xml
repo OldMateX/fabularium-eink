@@ -35,6 +35,11 @@
             android:key="pref_eink_mode"
             android:summary="High-contrast B&amp;W theme with no animations or shadows. Optimised for e-ink displays."
             android:title="E-ink mode" />
+        <SwitchPreference
+            android:defaultValue="false"
+            android:key="pref_hide_status_bar"
+            android:summary="Hide the system status bar (clock, battery) while Fabularium is open."
+            android:title="Hide status bar" />
         <!-- Cover size in the Play and Create grids. What each size means (in dp)
              is set in cover-size.ini in the Fabularium folder; see CoverSize.java. -->
         <ListPreference

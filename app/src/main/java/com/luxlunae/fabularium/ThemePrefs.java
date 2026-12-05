@@ -3,6 +3,8 @@ package com.luxlunae.fabularium;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.view.Window;
+import android.view.WindowManager;
 
 import androidx.preference.PreferenceManager;
 
@@ -14,6 +16,7 @@ public final class ThemePrefs {
 
     public static final String KEY_DARK = "pref_dark_mode";
     public static final String KEY_EINK = "pref_eink_mode";
+    public static final String KEY_HIDE_STATUS_BAR = "pref_hide_status_bar";
 
     private ThemePrefs() {
     }
@@ -24,6 +27,17 @@ public final class ThemePrefs {
 
     public static boolean isEInk(Context c) {
         return prefs(c).getBoolean(KEY_EINK, false);
+    }
+
+    public static boolean hideStatusBar(Context c) {
+        return prefs(c).getBoolean(KEY_HIDE_STATUS_BAR, false);
+    }
+
+    /** Hides the system status bar on this window if the setting is on. Never shows it. */
+    public static void applyStatusBar(Context c, Window window) {
+        if (hideStatusBar(c)) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
     }
 
     /** Changes whenever either setting changes. Activities compare it in onResume(). */

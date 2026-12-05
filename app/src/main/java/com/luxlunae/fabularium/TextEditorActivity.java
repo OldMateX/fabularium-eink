@@ -112,6 +112,7 @@ public class TextEditorActivity extends AppCompatActivity {
         //   restores the activity."
         // So we don't need to save anything special when restoring state.
         super.onCreate(savedInstanceState);
+        ThemePrefs.applyStatusBar(this, getWindow());
 
         Intent intent = getIntent();
         String fName = intent.getStringExtra(TEXTFILE);

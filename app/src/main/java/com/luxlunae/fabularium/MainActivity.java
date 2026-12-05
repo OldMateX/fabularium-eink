@@ -111,7 +111,8 @@ public class MainActivity extends AppCompatActivity
     private String currentStamp() {
         return ThemePrefs.stamp(this) + "|" + CoverSize.stamp(this)
                 + "|" + GamePrefs.isListView(this)    // flipping List view redraws the Play tab on return from Settings
-                + "|" + GuiFont.stamp(this);          // ← NEW: so does changing the GUI font
+                + "|" + GuiFont.stamp(this)           // ← NEW: so does changing the GUI font
+                + "|" + ThemePrefs.hideStatusBar(this);
     }
 
     // ← NEW: GUI text size (Settings → App Appearance). Scales all text in this screen and
@@ -143,6 +144,7 @@ public class MainActivity extends AppCompatActivity
 
         GuiFont.install(this);   // ← NEW: GUI font (if chosen). Must come before super.onCreate().
         super.onCreate(savedInstanceState);
+        ThemePrefs.applyStatusBar(this, getWindow());
         Intent intent = getIntent();
         setContentView(R.layout.main_layout);
 

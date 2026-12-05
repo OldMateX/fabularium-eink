@@ -151,6 +151,7 @@ public class PreferencesActivity extends Activity {
 
         GuiFont.install(this);   // ← NEW: GUI font (if chosen) for Settings and its pop-ups. Before super.onCreate().
         super.onCreate(savedInstanceState);
+        ThemePrefs.applyStatusBar(this, getWindow());
 
         TypedValue tv = new TypedValue();
         getTheme().resolveAttribute(android.R.attr.colorBackground, tv, true);
@@ -261,6 +262,17 @@ public class PreferencesActivity extends Activity {
 
             findPreference("pref_eink_mode").setOnPreferenceChangeListener((pref, newValue) -> {
                 getActivity().recreate();
+                return true;
+            });
+
+            // Hide status bar: change this screen and the open sub-screen straight away
+            findPreference(ThemePrefs.KEY_HIDE_STATUS_BAR).setOnPreferenceChangeListener((pref, newValue) -> {
+                int full = android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN;
+                int flags = (Boolean) newValue ? full : 0;
+                getActivity().getWindow().setFlags(flags, full);
+                for (android.app.Dialog d : openSubScreens(getPreferenceScreen(), new java.util.ArrayList<>())) {
+                    d.getWindow().setFlags(flags, full);
+                }
                 return true;
             });
 
@@ -405,6 +417,15 @@ public class PreferencesActivity extends Activity {
             updateSummaries(getPreferenceScreen());   // ← was a loop that only went one level deep
 
             paintListBackgrounds(getView());
+
+            // A sub-screen reopened by a rebuild (font / theme change) skips onPreferenceTreeClick
+            getView().post(() -> {
+                if (getActivity() != null) {
+                    for (android.app.Dialog d : openSubScreens(getPreferenceScreen(), new java.util.ArrayList<>())) {
+                        ThemePrefs.applyStatusBar(getActivity(), d.getWindow());
+                    }
+                }
+            });
         }
 
         /**
@@ -508,6 +529,24 @@ public class PreferencesActivity extends Activity {
             preference.setSummary(sharedPrefs.getString(key, "Default"));
         }
 
+        /** The sub-screen dialogs under {@code group} that are showing now. */
+        private java.util.List<android.app.Dialog> openSubScreens(android.preference.PreferenceGroup group,
+                                                                  java.util.List<android.app.Dialog> found) {
+            for (int i = 0; i < group.getPreferenceCount(); i++) {
+                Preference p = group.getPreference(i);
+                if (p instanceof PreferenceScreen) {
+                    android.app.Dialog d = ((PreferenceScreen) p).getDialog();
+                    if (d != null && d.isShowing() && d.getWindow() != null) {
+                        found.add(d);
+                    }
+                }
+                if (p instanceof android.preference.PreferenceGroup) {
+                    openSubScreens((android.preference.PreferenceGroup) p, found);
+                }
+            }
+            return found;
+        }
+
         /**
          * Called when the user taps a nested PreferenceScreen (e.g. "Windows",
          * "Typography"). The framework opens a new Dialog window for the sub-screen.
@@ -527,6 +566,7 @@ public class PreferencesActivity extends Activity {
                     ((PreferenceScreen) preference).getDialog();
                 if (dialog != null) {
                     VolumePager.attach(dialog);   // sub-screens are dialogs: the activity never sees their keys
+                    ThemePrefs.applyStatusBar(getActivity(), dialog.getWindow());   // nor do they inherit full screen
                     getView().postDelayed(new Runnable() {
                         @Override
                         public void run() {

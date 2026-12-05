@@ -178,6 +178,8 @@ public class GLKActivity extends FragmentActivity
         setTheme(eink ? R.style.Theme_Fabularium_EInk_Translucent : R.style.Theme_Fabularium);
 
         super.onCreate(savedInstanceState);
+        // The system keyboard still shrinks the game when full screen: installSystemKeyboardResize()
+        ThemePrefs.applyStatusBar(this, getWindow());
 
 Intent intent = getIntent();
 
