@@ -246,7 +246,7 @@ public final class GLKConstants {
     public static final int TADS_BANNER_STYLE_VSCROLL = 0x00000002;
     public static final int TADS_BANNER_STYLE_HSCROLL = 0x00000004;
     // Default paths
-    private static final String DEFAULT_APP_DIR = Environment.getExternalStorageDirectory().getPath() + "/Fabularium/";
+    private static final String DEFAULT_APP_DIR = Environment.getExternalStorageDirectory().getPath() + "/Fabularium-Eink/";
     private static final String DEFAULT_GAME_SUBDIR = "Games/";
     private static final String DEFAULT_GAME_DATA_SUBDIR = "GameData/";
     private static final String DEFAULT_PROJECTS_SUBDIR = "Projects/";

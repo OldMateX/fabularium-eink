@@ -18,7 +18,7 @@
   ~ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
   -->
 <resources>
-    <string name="app_name">Fabularium</string>
+    <string name="app_name">Fabularium-Eink</string>
 
     <string name="empty_game_list">Your game library is empty.\n\nSee \'help\' for info on how to download and add games.</string>
     <string name="empty_project_list">Your project list is empty.\n\nSee \'help\' for info on how to make games.</string>
@@ -303,6 +303,17 @@
     <string name="msg_cover_summary">"Processed: %1$d\nSkipped:   %2$d  (no cover, or already up to date)\nFailed:    %3$d"</string>
     <string name="title_create_eink_cover">Create E-ink Cover</string>
     <string name="title_create_eink_covers">Create E-ink Covers</string>
+
+    <!-- Import Fabularium Data (LibraryImporter) -->
+    <string name="title_import_fabularium">Import Fabularium Data</string>
+    <string name="progress_spinner_importing">Importing Fabularium data</string>
+    <string name="msg_import_confirm">Copy the games and game data in the \'Fabularium\' folder into this app? The original files are not changed, and nothing already here is overwritten.</string>
+    <string name="msg_import_nothing">No Games or GameData found in the \'Fabularium\' folder.</string>
+    <string name="msg_import_same_folder">Your game or game data path is set inside the \'Fabularium\' folder. Change it in Settings → Files &amp; Folders, then try again.</string>
+    <string name="msg_import_no_access">Can\'t open this app\'s game folders. Check the paths in Settings and the file permission.</string>
+    <string name="msg_import_summary">Game files copied: %1$d\nGames with saved data copied: %2$d</string>
+    <string name="msg_import_unmatched">Old data folders that matched no game: %1$d. If you added games from outside the Games folder, add them again, then run the import once more.</string>
+    <string name="msg_import_failed">Items that couldn\'t be copied or added: %1$d. See fab.log.</string>
     <string name="msg_library_removed">Removed \'%1$s\' from the game library.</string>
     <string name="msg_library_not_removed">Could not remove \'%1$s\' from the game library.</string>
     <string name="title_error">Error</string>

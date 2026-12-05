@@ -60,6 +60,12 @@
         android:title="@string/menu_help"
         app:showAsAction="never" />
 
+    <!-- ← NEW: copy games and game data from the original Fabularium app -->
+    <item
+        android:id="@+id/action_importFabularium"
+        android:title="@string/title_import_fabularium"
+        app:showAsAction="never" />
+
     <!-- ← NEW: "Metadata" submenu. The metadata/cover actions used to be four separate
          overflow items, which cluttered the menu. They're grouped here instead.
          Item ids are unchanged, so GameSelectorFragment.onOptionsItemSelected still

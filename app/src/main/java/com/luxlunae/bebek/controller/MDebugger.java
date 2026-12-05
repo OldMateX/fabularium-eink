@@ -725,7 +725,7 @@ public class MDebugger {
                     case "dump": {
                         // dumps the current game's source code into the given filename
                         String outFile = Environment.getExternalStorageDirectory().getPath() +
-                                "/Fabularium/" + args[2];
+                                "/Fabularium-Eink/" + args[2];
                         File f = new File(outFile);
                         String sInPath = adv.getFullPath();
                         if (sInPath != null && !f.exists()) {

@@ -156,10 +156,21 @@ public class IFictionDbHelper extends SQLiteOpenHelper implements AsyncProgressF
 
     public static void addGameMetaData(@NonNull Context c, @NonNull File file, @NonNull IFictionDbHelper dbHelper,
                                        @NonNull ByteBuffer bbTemp, @Nullable Fragment fr) {
+        addGameMetaData(c, file, dbHelper, bbTemp, fr, null);
+    }
+
+    /** Told about each valid game before anything is written for it (see LibraryImporter). */
+    interface GameFoundListener {
+        void onGameFound(@NonNull IFictionRecord ifr);
+    }
+
+    static void addGameMetaData(@NonNull Context c, @NonNull File file, @NonNull IFictionDbHelper dbHelper,
+                                @NonNull ByteBuffer bbTemp, @Nullable Fragment fr,
+                                @Nullable GameFoundListener listener) {
         // if fr is not null, we prompt user for unrecognised formats
         if (file.isDirectory()) {
             for (File child : file.listFiles()) {
-                addGameMetaData(c, child, dbHelper, bbTemp, fr);
+                addGameMetaData(c, child, dbHelper, bbTemp, fr, listener);
             }
         } else {
             FabLogger.debug("Scanning '" + file.getPath() + "' ...");
@@ -210,6 +221,10 @@ public class IFictionDbHelper extends SQLiteOpenHelper implements AsyncProgressF
                 return;
             }
 
+            if (listener != null) {
+                listener.onGameFound(ifr);
+            }
+
             // Create the game data directory for this game
             String gameDir;
             try {
@@ -228,6 +243,12 @@ public class IFictionDbHelper extends SQLiteOpenHelper implements AsyncProgressF
             boolean metadataInDatabase = get(ifr, db);
             if (!metadataInDatabase) {
                 IFictionRecord.opLoadMetadataFromFile(ifr, bbTemp);
+            } else if (listener != null && !file.getPath().equals(ifr.file_path)
+                    && (ifr.file_path == null || !new File(ifr.file_path).exists()
+                    || ifr.file_path.contains("/Fabularium/"))) {
+                // Import: the library still points at the old folder - use the new copy
+                ifr.file_path = file.getPath();
+                put(ifr, db);
             }
 
             // Is the cover already saved to disk?  If not, attempt to extract it from the file.

@@ -32,6 +32,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
 import com.luxlunae.fabularium.play.IFictionDbHelper;
+import com.luxlunae.fabularium.play.LibraryImporter;
 import com.luxlunae.fabularium.play.IFictionRecord;
 import com.luxlunae.glk.GLKConstants;
 
@@ -133,6 +134,15 @@ public class AsyncProgressFragment extends Fragment {
             mTask = new CreateEinkCoversTask(this, callback, c, gameDir);
             mProgressMessage = res.getString(R.string.progress_spinner_creating_eink_covers);
             ((CreateEinkCoversTask) mTask).execute();
+        }
+    }
+
+    /** "Import Fabularium Data": copy the original app's games and game data (see LibraryImporter). */
+    public void importLibrary(@NonNull Resources res, @NonNull ImportCallback callback, @NonNull Context c) {
+        if (!mIsTaskRunning) {
+            mProgressMessage = res.getString(R.string.progress_spinner_importing);
+            mTask = new ImportTask(this, callback, c, mProgressMessage);
+            ((ImportTask) mTask).execute();
         }
     }
 
@@ -256,6 +266,10 @@ public class AsyncProgressFragment extends Fragment {
 
         /** Called once, after the last game. */
         void close();
+    }
+
+    public interface ImportCallback {
+        void onImportPostExecute(@NonNull LibraryImporter.Result result);
     }
 
     public interface CopyFilesCallback {
@@ -987,6 +1001,55 @@ public class AsyncProgressFragment extends Fragment {
             DownloadMetadataCallback callback = mCallback.get();
             if (callback != null) {
                 callback.onDownloadMetadataPostExecute(result, mLastErrorMsg);
+            }
+            mListener.onTaskFinished();
+        }
+    }
+
+    private static class ImportTask extends AsyncTask<Void, Integer, LibraryImporter.Result> {
+        @NonNull
+        private final AsyncProgressFragment mListener;
+        @NonNull
+        private final WeakReference<ImportCallback> mCallback;
+        @NonNull
+        private final LibraryImporter mImporter;
+        @NonNull
+        private final String mBaseMessage;
+
+        ImportTask(@NonNull AsyncProgressFragment f, @NonNull ImportCallback callback,
+                   @NonNull Context c, @NonNull String baseMessage) {
+            mListener = f;
+            mCallback = new WeakReference<>(callback);
+            mImporter = new LibraryImporter(c);
+            mBaseMessage = baseMessage;
+        }
+
+        @Override
+        protected void onPreExecute() {
+            mListener.onTaskStarted();
+        }
+
+        @Override
+        protected LibraryImporter.Result doInBackground(Void... unused) {
+            return mImporter.run((done, total) -> {
+                // Update the count every 10 games (and at the end): each change is an e-ink refresh
+                if (done % 10 == 0 || done == total) {
+                    publishProgress(done, total);
+                }
+            });
+        }
+
+        @Override
+        protected void onProgressUpdate(Integer... v) {
+            mListener.setProgressText(mBaseMessage + " (" + v[0] + " / " + v[1] + ")");
+        }
+
+        @Override
+        protected void onPostExecute(@NonNull LibraryImporter.Result result) {
+            FabLogger.flush();
+            ImportCallback callback = mCallback.get();
+            if (callback != null) {
+                callback.onImportPostExecute(result);
             }
             mListener.onTaskFinished();
         }

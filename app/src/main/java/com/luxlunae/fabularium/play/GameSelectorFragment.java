@@ -88,7 +88,8 @@ public class GameSelectorFragment extends Fragment
         implements AdapterView.OnItemClickListener, AdapterView.OnItemLongClickListener,
         LoaderManager.LoaderCallbacks<Cursor>, SimpleCursorAdapter.ViewBinder,
         AsyncProgressFragment.RefreshDbCallbacks, PopupMenu.OnMenuItemClickListener, AsyncProgressFragment.DownloadMetadataCallback,
-        AsyncProgressFragment.CreateEinkCoversCallback {   // ← "Create E-ink Cover(s)" results
+        AsyncProgressFragment.CreateEinkCoversCallback,
+        AsyncProgressFragment.ImportCallback {   // ← "Create E-ink Cover(s)" results
     private final static String DB_LOADER_SORT_ORDER = "com.luxlunae.fabularium.GAME_SORT_ORDER";
     private final static String DB_LOADER_SORT_ASC = "com.luxlunae.fabularium.GAME_SORT_ASC";
     private final static String DB_REFRESH_TAG = "com.luxlunae.fabularium.GAME_REFRESH_DB_TAG";
@@ -459,6 +460,20 @@ public class GameSelectorFragment extends Fragment
                 return true;
             }
 			
+            case R.id.action_importFabularium: {
+                new AlertDialog.Builder(act)
+                        .setTitle(R.string.title_import_fabularium)
+                        .setMessage(R.string.msg_import_confirm)
+                        .setPositiveButton(R.string.dialog_ok, (d, which) -> {
+                            AsyncProgressFragment f = new AsyncProgressFragment();
+                            act.getSupportFragmentManager().beginTransaction().add(f, "frag_import").commit();
+                            f.importLibrary(act.getResources(), this, act);
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+                return true;
+            }
+
             case R.id.action_createEinkCovers: {
                 // E-ink versions of every cover (up-to-date ones are skipped). See EinkCover.java.
                 AsyncProgressFragment f = new AsyncProgressFragment();
@@ -844,6 +859,37 @@ public class GameSelectorFragment extends Fragment
     public void onPostExecute() {
         // Hide the progress dialog
         restartLoader();
+    }
+
+    /** "Import Fabularium Data" finished: refresh the list and say what happened. */
+    @Override
+    public void onImportPostExecute(@NonNull LibraryImporter.Result r) {
+        final FragmentActivity act = getActivity();
+        if (act == null || act.isFinishing()) {
+            return;
+        }
+        restartLoader();
+        String msg;
+        if (r.noOldData) {
+            msg = act.getString(R.string.msg_import_nothing);
+        } else if (r.sameFolder) {
+            msg = act.getString(R.string.msg_import_same_folder);
+        } else if (r.noAccess) {
+            msg = act.getString(R.string.msg_import_no_access);
+        } else {
+            msg = act.getString(R.string.msg_import_summary, r.gameFilesCopied, r.gamesWithData);
+            if (r.unmatched > 0) {
+                msg += "\n\n" + act.getString(R.string.msg_import_unmatched, r.unmatched);
+            }
+            if (r.failed > 0) {
+                msg += "\n\n" + act.getString(R.string.msg_import_failed, r.failed);
+            }
+        }
+        new AlertDialog.Builder(act)
+                .setTitle(R.string.title_import_fabularium)
+                .setMessage(msg)
+                .setPositiveButton(R.string.dialog_ok, null)
+                .show();
     }
 
     /**

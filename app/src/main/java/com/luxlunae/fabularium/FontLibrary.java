@@ -39,7 +39,7 @@ import java.util.Map;
  *      Libron, Poppins, Sourcerer and the NV fonts (Ancizar Sans / Serif, Bitter,
  *      Bitter R, Charis Literacy, Disleksio R, Lodestar). A built-in family only shows up if all
  *      four of its files are in assets/fonts;
- *   2. every full font found in the Fonts folder (Fabularium/Fonts, or the path set in
+ *   2. every full font found in the Fonts folder (Fabularium-Eink/Fonts, or the path set in
  *      Settings → Files & Folders → Fonts path). Families are worked out from each
  *      file's own internal name (FontFileInfo), so file names don't matter.
  * Families missing any of the four styles are left out.

@@ -174,10 +174,10 @@ pre {
     </ol>
 
     <p><i>Note: When you add games as above, Fabularium copies each game to the
-        Fabularium/Games folder. So
+        Fabularium-Eink/Games folder. So
         you can delete the original file if you want. You can also copy the game into the
-        Fabularium/Games folder yourself and hit refresh. Should you
-        want to remove a game from your library, simply delete it from the Fabularium/Games folder
+        Fabularium-Eink/Games folder yourself and hit refresh. Should you
+        want to remove a game from your library, simply delete it from the Fabularium-Eink/Games folder
         (and
         again hit refresh).</i></p>
 </div>
@@ -189,11 +189,9 @@ pre {
         add the
         game back to your library afterwards, you will still be able to use saved games, etc. To
         remove the
-        game's data as well, you need to delete the relevant folder under Fabularium/GameData. These
+        game's data as well, you need to delete the relevant folder under Fabularium-Eink/GameData. These
         folders
-        are titled according to IFIDs (unique identifiers for each game). You can determine the IFID
-        for any
-        game in the library by long-pressing its icon in the PLAY tab and selecting ABOUT.</p>
+        are named after each game file (for example, cos.blb).</p>
 </div>
 
 <button class="accordion">How do I view metadata?</button>
@@ -278,7 +276,7 @@ pre {
         <li>
             <b>Via the main config file (advanced users):</b> Go to the EXPLORE tab and open fab.ini
             under the
-            Fabularium directory. You can edit and save this
+            Fabularium-Eink directory. You can edit and save this
             file directly in Fabularium's built-in bare-bones text editor. Again, make changes, test
             with you game; hopefully you can find something
             that works for you.
@@ -286,7 +284,7 @@ pre {
         <li>
             <b>Via a game-specific config file (advanced users):</b> Same as the main config file,
             but this a .ini file
-            in the game's data directory (under Fabularium/GameData/&lt;IFID of game file&gt;).
+            in the game's data directory (under Fabularium-Eink/GameData/&lt;game file name&gt;).
         </li>
     </ol>
 
@@ -367,24 +365,24 @@ pre {
         <li>
             <b>Hugo:</b> Add the extension ".glkdata" to the resource file and save it to the game's
             data folder
-            (Fabularium/GameData/&lt;IFID of game file&gt;). For example,
+            (Fabularium-Eink/GameData/&lt;game file name&gt;). For example,
             <a href="http://ifdb.tads.org/viewgame?id=fsujzka1ua0h5att">Tales of a Travelling
                 Swordsman</a> includes
             a resource file "TALES_TS". In this case, you'd copy that file to
-            Fabularium/GameData/HUGO-25-54-06-09-29-06/TALES_TS.glkdata.
+            Fabularium-Eink/GameData/tales.hex/TALES_TS.glkdata.
             The next time you play the game you should then see pictures, etc.
         </li>
         <li>
             <b>Magnetic Scrolls / Level 9:</b> Put the multimedia files in the same directory as the
-            game file (under Fabularium/Games). To avoid any issues with name clobbering (e.g. Level
+            game file (under Fabularium-Eink/Games). To avoid any issues with name clobbering (e.g. Level
             9
             games often have supplementary files called 1.PIC, 2.PIC, etc.) you can group game files
             in
-            separate subdirectories under Fabularium/Games. E.g. for the game Gnome Ranger you might
+            separate subdirectories under Fabularium-Eink/Games. E.g. for the game Gnome Ranger you might
             make
-            a subdirectory Fabularium/Games/gnome containing the dat and pic files; another
+            a subdirectory Fabularium-Eink/Games/gnome containing the dat and pic files; another
             subdirectory
-            Fabularium/Games/scapeghost might contain files for that game; and so on. You can call
+            Fabularium-Eink/Games/scapeghost might contain files for that game; and so on. You can call
             those
             subdirectories whatever you want.
         </li>
@@ -485,7 +483,7 @@ pre {
 
     <ol>
         <li><b>Create a new project:</b> Go to the EXPLORE tab and make a new folder under
-            Fabularium/Projects. Then create
+            Fabularium-Eink/Projects. Then create
             one (in the case of Inform) or more (optionally for Tads 3) empty source files under
             that directory. These files must have an extension of ".inf" or ".t3".
             Then go to the CREATE tab and hit 'refresh'. You should see an
@@ -507,8 +505,8 @@ pre {
     <p>Here's a "Hello World" example to illustrate:</p>
 
     <ol>
-        <li>Create a folder Fabularium/Projects/hello</li>
-        <li>Create a file Fabularium/Projects/hello.inf</li>
+        <li>Create a folder Fabularium-Eink/Projects/hello</li>
+        <li>Create a file Fabularium-Eink/Projects/hello.inf</li>
         <li>Paste this source code into that file:
             <pre>
 ! "Hello world" example program

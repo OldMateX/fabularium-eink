@@ -91,15 +91,15 @@ density AVD than `pixel_c` (2560x1800) are the next things to try.
 - Grant storage without the UI:
   `adb shell pm grant io.github.oldmatex.fabularium.eink android.permission.WRITE_EXTERNAL_STORAGE`
   (and `READ_EXTERNAL_STORAGE`).
-- After a fresh install, the on-device `/sdcard/Fabularium/fab.ini` may still
-  be the old upstream copy. Back it up, then `adb push app/src/main/assets/fab.ini /sdcard/Fabularium/fab.ini`.
+- After a fresh install, the on-device `/sdcard/Fabularium-Eink/fab.ini` may still
+  be the old upstream copy. Back it up, then `adb push app/src/main/assets/fab.ini /sdcard/Fabularium-Eink/fab.ini`.
 - The Boox per-app **Customize** panel (floating ball → Refresh / Display /
   Color / Others) can apply a hollow/outlined-text enhancement to the app. That
   is a device setting, not an app bug, and it shows up in screenshots. Make
   sure it's off before judging rendering.
 - Test game: `Advent.z5` from
   `https://ifarchive.org/if-archive/games/zcode/Advent.z5`. Push it to
-  `/sdcard/Fabularium/Games/`, then tap refresh in the Play tab.
+  `/sdcard/Fabularium-Eink/Games/`, then tap refresh in the Play tab.
 
 Package/application id: `io.github.oldmatex.fabularium.eink`. Activities live in
 `com.luxlunae.fabularium` (library UI) and `com.luxlunae.glk.GLKActivity` (the
