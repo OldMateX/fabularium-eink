@@ -46,6 +46,7 @@ import android.view.KeyEvent;
 import android.view.View;   // ← NEW: command board column
 import android.view.ViewTreeObserver;   // ← NEW: system keyboard resize fallback
 import android.view.WindowInsets;   // ← NEW: system keyboard resize fallback
+import android.view.WindowInsetsController;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -102,6 +103,7 @@ public class GLKActivity extends FragmentActivity
     private boolean mScreenReady = false;
     private boolean mTTSDone = true;
     private boolean mDebuggingMode = false;
+    private boolean mHideStatusBar;   // Settings → App Appearance → Hide status bar
     // ← NEW: autosave
     private static final long AUTOSAVE_WAIT_MS = 1000;    // restore question, or a save under way
     private static final long AUTOSAVE_RETRY_MS = 10_000; // a save is due but can't happen yet
@@ -178,8 +180,16 @@ public class GLKActivity extends FragmentActivity
         setTheme(eink ? R.style.Theme_Fabularium_EInk_Translucent : R.style.Theme_Fabularium);
 
         super.onCreate(savedInstanceState);
+        // The game runs in its own process, which may not see the latest preferences,
+        // so take the setting from the copy the library sent with the intent.
+        Parcelable sent = getIntent().getParcelableExtra(MainActivity.USER_PREFS);
+        mHideStatusBar = (sent instanceof ParcelableSharedPrefs)
+                ? ((ParcelableSharedPrefs) sent).getBoolean(ThemePrefs.KEY_HIDE_STATUS_BAR, false)
+                : ThemePrefs.hideStatusBar(this);
         // The system keyboard still shrinks the game when full screen: installSystemKeyboardResize()
-        ThemePrefs.applyStatusBar(this, getWindow());
+        if (mHideStatusBar) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
 
 Intent intent = getIntent();
 
@@ -927,6 +937,30 @@ Intent intent = getIntent();
                 return v.onApplyWindowInsets(insets);   // normal handling unchanged
             }
         });
+    }
+
+    /** Hidden again whenever the game gets focus, as Android can bring the status bar back. */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && mHideStatusBar) {
+            hideStatusBar();
+        }
+    }
+
+    /** Asks every way Android offers: window flag, system UI visibility, insets controller. */
+    private void hideStatusBar() {
+        Window win = getWindow();
+        win.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        View decor = win.getDecorView();
+        decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_FULLSCREEN);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = win.getInsetsController();
+            if (c != null) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.statusBars());
+            }
+        }
     }
 
     /**
