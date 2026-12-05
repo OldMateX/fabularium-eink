@@ -144,11 +144,11 @@ public class AsyncProgressFragment extends Fragment {
         }
     }
 
-    public void downloadMetadata(@NonNull Resources res, @NonNull DownloadMetadataCallback callback, @NonNull Context c, @NonNull String serverUrl, @NonNull IFictionRecord[] ifrs) {
+    public void downloadMetadata(@NonNull Resources res, @NonNull DownloadMetadataCallback callback, @NonNull Context c, @NonNull String serverUrl, @NonNull MetadataStore store, @NonNull String[] ifids) {
         if (!mIsTaskRunning) {
-            mTask = new DownloadMetadataTask(this, serverUrl, callback, c);
+            mTask = new DownloadMetadataTask(this, serverUrl, callback, c, store);
             mProgressMessage = res.getString(R.string.progress_spinner_downloading_metadata);
-            ((DownloadMetadataTask) mTask).execute(ifrs);
+            ((DownloadMetadataTask) mTask).execute(ifids);
         }
     }
 
@@ -240,6 +240,22 @@ public class AsyncProgressFragment extends Fragment {
 
     public interface DownloadMetadataCallback {
         void onDownloadMetadataPostExecute(@Nullable IFictionRecord[] ifr, @Nullable String lastErrorMsg);
+    }
+
+    /**
+     * The library's side of a metadata download. Every method is called on the background
+     * thread, so a big library doesn't freeze the screen while records are read and saved.
+     */
+    public interface MetadataStore {
+        /** The game's current record, or null if it can't be read. */
+        @Nullable
+        IFictionRecord load(@NonNull String ifid);
+
+        /** Saves a record that now has downloaded metadata. */
+        void save(@NonNull IFictionRecord ifr);
+
+        /** Called once, after the last game. */
+        void close();
     }
 
     public interface CopyFilesCallback {
@@ -790,7 +806,7 @@ public class AsyncProgressFragment extends Fragment {
         }
     }
 
-    private static class DownloadMetadataTask extends AsyncTask<IFictionRecord, Void, IFictionRecord[]> {
+    private static class DownloadMetadataTask extends AsyncTask<String, Void, IFictionRecord[]> {
         @NonNull
         private final String mServerUrl;
         @NonNull
@@ -799,11 +815,15 @@ public class AsyncProgressFragment extends Fragment {
         private final WeakReference<Context> mContext;
         @NonNull
         private final AsyncProgressFragment mListener;
+        @NonNull
+        private final MetadataStore mStore;
         @Nullable
         private static String mLastErrorMsg = null;
 
         DownloadMetadataTask(@NonNull AsyncProgressFragment f, @NonNull String serverUrl,
-                             @NonNull DownloadMetadataCallback callback, @NonNull Context c) {
+                             @NonNull DownloadMetadataCallback callback, @NonNull Context c,
+                             @NonNull MetadataStore store) {
+            mStore = store;
             mCallback = new WeakReference<>(callback);
             mServerUrl = serverUrl;
             mContext = new WeakReference<>(c);
@@ -882,11 +902,10 @@ public class AsyncProgressFragment extends Fragment {
 
         @Override
         @Nullable
-        protected IFictionRecord[] doInBackground(@NonNull IFictionRecord... ifrs) {
+        protected IFictionRecord[] doInBackground(@NonNull String... ifids) {
             // returns an array with one entry for each ifid - either the entry is NULL if there
             // was an error, or an IFiction object if data was retrieved
-            IFictionRecord[] ret = new IFictionRecord[ifrs.length];
-            int k = 0;
+            IFictionRecord[] ret = new IFictionRecord[ifids.length];
             Context c = mContext.get();
 
             if (c == null) {
@@ -904,47 +923,62 @@ public class AsyncProgressFragment extends Fragment {
                 return null;
             }
 
-            for (IFictionRecord ifr : ifrs) {
-                // Assume failure
-                ret[k] = null;
-
-                String format = ifr.format;  // don't overwrite this
-                if (ifr.ifids != null && ifr.ifids.length > 0) {
-                    String ifid = ifr.ifids[0];
-
+            try {
+                for (int k = 0; k < ifids.length; k++) {
                     try {
-                        // Try to create the game data directory if it doesn't already exist
-                        File ifidDir = new File(gameDataDir, new File(ifr.file_path).getName().toLowerCase());
-                        if (!ifidDir.exists() && !ifidDir.mkdirs()) {
-                            FabLogger.warn("AsyncLoaders: downloadMetadata: Cannot create IFID game data subdirectory.");
-                        }
-
-                        // Try to download the metadata
-                        String xml = getXMLFromURL(mServerUrl + ifr.ifids[0]);
-                        boolean r = IFictionRecord.loadMetadataFromXML(ifr, xml);
-                        ifr.format = format;
-                        if (r) {
+                        IFictionRecord ifr = mStore.load(ifids[k]);
+                        if (ifr != null && download(c, gameDataDir, ifr)) {
+                            // save straight away, so finished games are kept if the app is closed
+                            mStore.save(ifr);
                             ret[k] = ifr;
                         }
-
-                        // Try to download the cover
-                        if (ifr.coverURL != null && !ifr.coverURL.equals("")) {
-                            byte[] b = getBitmapFromURL(ifr.coverURL);
-                            if (b != null) {
-                                IFictionRecord.saveCoverToDisk(c, b, 0, b.length, ifid, ifr.file_path);
-                                ret[k] = ifr;
-                            }
-                        }
-                    } catch (IOException e) {
-                        // One game failed - log and continue with the next
-                        mLastErrorMsg = (mLastErrorMsg != null ? mLastErrorMsg + "\n" : "") + ifr.title + " (" + ifid + "): " + e.getMessage();      
-                        FabLogger.error("downloadMetadata: failed for " + ifid + ": " + e.getMessage());
+                    } catch (RuntimeException e) {
+                        // One bad record or database error - log and continue with the next
+                        mLastErrorMsg = (mLastErrorMsg != null ? mLastErrorMsg + "\n" : "") + ifids[k] + ": " + e.getMessage();
+                        FabLogger.error("downloadMetadata: failed for " + ifids[k] + ": " + e.getMessage());
                     }
                 }
-
-                k++;
+            } finally {
+                mStore.close();
             }
-            return ret;   
+            return ret;
+        }
+
+        /** Downloads one game's metadata and cover into ifr. True if anything was retrieved. */
+        private boolean download(@NonNull Context c, @NonNull File gameDataDir, @NonNull IFictionRecord ifr) {
+            if (ifr.ifids == null || ifr.ifids.length == 0) {
+                return false;
+            }
+            String ifid = ifr.ifids[0];
+            String format = ifr.format;  // don't overwrite this
+            boolean got = false;
+
+            try {
+                // Try to create the game data directory if it doesn't already exist
+                File ifidDir = new File(gameDataDir, new File(ifr.file_path).getName().toLowerCase());
+                if (!ifidDir.exists() && !ifidDir.mkdirs()) {
+                    FabLogger.warn("AsyncLoaders: downloadMetadata: Cannot create IFID game data subdirectory.");
+                }
+
+                // Try to download the metadata
+                String xml = getXMLFromURL(mServerUrl + ifid);
+                got = IFictionRecord.loadMetadataFromXML(ifr, xml);
+                ifr.format = format;
+
+                // Try to download the cover
+                if (ifr.coverURL != null && !ifr.coverURL.equals("")) {
+                    byte[] b = getBitmapFromURL(ifr.coverURL);
+                    if (b != null) {
+                        IFictionRecord.saveCoverToDisk(c, b, 0, b.length, ifid, ifr.file_path);
+                        got = true;
+                    }
+                }
+            } catch (IOException e) {
+                // One game failed - log and continue with the next
+                mLastErrorMsg = (mLastErrorMsg != null ? mLastErrorMsg + "\n" : "") + ifr.title + " (" + ifid + "): " + e.getMessage();
+                FabLogger.error("downloadMetadata: failed for " + ifid + ": " + e.getMessage());
+            }
+            return got;
         }
 
         @Override

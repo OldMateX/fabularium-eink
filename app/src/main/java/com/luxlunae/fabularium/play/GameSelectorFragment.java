@@ -448,28 +448,14 @@ public class GameSelectorFragment extends Fragment
                     Toast.makeText(act, R.string.msg_library_metadata_server_url_in_settings_is, Toast.LENGTH_LONG).show();
                     return true;
                 }
-                SQLiteDatabase dbReader = mDbHelper.getReadableDatabase();
-                Cursor allCursor = dbReader.query(IFictionDbHelper.IFictionEntry.TABLE_NAME,
-                        new String[]{IFictionDbHelper.IFictionEntry.COLUMN_NAME_ENTRY_ID},
-                        null, null, null, null, null);
-                int count = allCursor.getCount();
-                IFictionRecord[] allRecords = new IFictionRecord[count];
-                for (int i = 0; i < count; i++) {
-                    allCursor.moveToPosition(i);
-                    allRecords[i] = IFictionDbHelper.get(allCursor.getString(0), dbReader);
-                    if (allRecords[i] != null) {
-                        GameInfoSync.readBack(act, allRecords[i]);   // keep edits made in info.ini
-                    }
-                }
-                allCursor.close();
-                dbReader.close();
-                if (count == 0) {
+                String[] allIds = queryGameIds(null);
+                if (allIds.length == 0) {
                     Toast.makeText(act, R.string.msg_library_no_games_in_the_library, Toast.LENGTH_SHORT).show();
                     return true;
                 }
                 AsyncProgressFragment f = new AsyncProgressFragment();
                 act.getSupportFragmentManager().beginTransaction().add(f, "frag_update_all").commit();
-                f.downloadMetadata(act.getResources(), this, act, metadataUrl, allRecords);
+                f.downloadMetadata(act.getResources(), this, act, metadataUrl, new LibraryMetadataStore(act), allIds);
                 return true;
             }
 			
@@ -489,32 +475,16 @@ public class GameSelectorFragment extends Fragment
                     Toast.makeText(act, R.string.msg_library_metadata_server_url_in_settings_is, Toast.LENGTH_LONG).show();
                     return true;
                 }
-                SQLiteDatabase dbReader = mDbHelper.getReadableDatabase();
-                Cursor missingCursor = dbReader.query(IFictionDbHelper.IFictionEntry.TABLE_NAME,
-                        new String[]{IFictionDbHelper.IFictionEntry.COLUMN_NAME_ENTRY_ID},
+                String[] missingIds = queryGameIds(
                         IFictionDbHelper.IFictionEntry.COLUMN_NAME_DESCRIPTION + " IS NULL OR " +
-                                IFictionDbHelper.IFictionEntry.COLUMN_NAME_DESCRIPTION + " = ''",
-                        null, null, null, null);
-                int count = missingCursor.getCount();
-                if (count == 0) {
-                    missingCursor.close();
-                    dbReader.close();
+                                IFictionDbHelper.IFictionEntry.COLUMN_NAME_DESCRIPTION + " = ''");
+                if (missingIds.length == 0) {
                     Toast.makeText(act, R.string.msg_library_no_games_missing_metadata, Toast.LENGTH_SHORT).show();
                     return true;
                 }
-                IFictionRecord[] missingRecords = new IFictionRecord[count];
-                for (int i = 0; i < count; i++) {
-                    missingCursor.moveToPosition(i);
-                    missingRecords[i] = IFictionDbHelper.get(missingCursor.getString(0), dbReader);
-                    if (missingRecords[i] != null) {
-                        GameInfoSync.readBack(act, missingRecords[i]);   // keep edits made in info.ini
-                    }
-                }
-                missingCursor.close();
-                dbReader.close();
                 AsyncProgressFragment f = new AsyncProgressFragment();
                 act.getSupportFragmentManager().beginTransaction().add(f, "frag_download_missing").commit();
-                f.downloadMetadata(act.getResources(), this, act, metadataUrl, missingRecords);
+                f.downloadMetadata(act.getResources(), this, act, metadataUrl, new LibraryMetadataStore(act), missingIds);
                 return true;
             }     
 			
@@ -647,14 +617,10 @@ public class GameSelectorFragment extends Fragment
                             Toast.LENGTH_LONG).show();
                     return true;
                 }
-                GameInfoSync.readBack(act, ifr);   // keep edits made in info.ini
-                IFictionRecord[] ifrs = new IFictionRecord[1];
-                ifrs[0] = ifr;
-
                 // Run the task in a new fragment
                 AsyncProgressFragment f = new AsyncProgressFragment();
                 act.getSupportFragmentManager().beginTransaction().add(f, "frag_gamesel").commit();
-                f.downloadMetadata(act.getResources(), this, act, metadataUrl, ifrs);
+                f.downloadMetadata(act.getResources(), this, act, metadataUrl, new LibraryMetadataStore(act), new String[]{ifid});
                 return true;
             }
             case R.id.action_createEinkCover: {
@@ -923,13 +889,10 @@ public class GameSelectorFragment extends Fragment
             return;
         }
 
+        // The records are already saved (see LibraryMetadataStore) - just count them
         int nDone = 0;
         for (IFictionRecord ifr : ifrs) {
             if (ifr != null) {
-                SQLiteDatabase dbWriter = mDbHelper.getWritableDatabase();
-                IFictionDbHelper.put(ifr, dbWriter);
-                dbWriter.close();
-                GameInfoSync.write(act, ifr, true);   // ← NEW: downloaded metadata goes into info.ini too
                 nDone++;
             }
         }
@@ -948,6 +911,23 @@ public class GameSelectorFragment extends Fragment
                 .setPositiveButton(R.string.dialog_ok, null)
                 .show();
         }   
+    }
+
+    /** IFIDs of the games matching selection (null = all). Cheap: the records themselves are read later. */
+    @NonNull
+    private String[] queryGameIds(@Nullable String selection) {
+        SQLiteDatabase db = mDbHelper.getReadableDatabase();
+        Cursor cursor = db.query(IFictionDbHelper.IFictionEntry.TABLE_NAME,
+                new String[]{IFictionDbHelper.IFictionEntry.COLUMN_NAME_ENTRY_ID},
+                selection, null, null, null, null);
+        String[] ids = new String[cursor.getCount()];
+        for (int i = 0; i < ids.length; i++) {
+            cursor.moveToPosition(i);
+            ids[i] = cursor.getString(0);
+        }
+        cursor.close();
+        db.close();
+        return ids;
     }
 
     public void restartLoader() {
