@@ -31,6 +31,7 @@ import android.view.inputmethod.InputMethodManager;
 import androidx.annotation.NonNull;
 
 import com.luxlunae.glk.GLKActivity;
+import com.luxlunae.glk.GLKConstants;
 import com.luxlunae.glk.GLKUtils;
 import com.luxlunae.glk.view.window.GLKTextWindowV;
 
@@ -199,7 +200,7 @@ public class GLKInputConnection extends BaseInputConnection {
         debug("sendKeyEvent code=" + code + " action=" + event.getAction());
 
         if (event.getAction() != KeyEvent.ACTION_DOWN) {
-            return isEnter || code == KeyEvent.KEYCODE_DEL; // swallow the matching key-ups
+            return isEnter || code == KeyEvent.KEYCODE_DEL || isHistoryKey(code); // swallow the matching key-ups
         }
         if (isEnter) {
             enter("sendKeyEvent(ENTER)");
@@ -212,6 +213,10 @@ public class GLKInputConnection extends BaseInputConnection {
             } else {
                 deleteBeforeCursor();
             }
+            return true;
+        }
+        if (isHistoryKey(code)) {
+            recallCommand(code == KeyEvent.KEYCODE_DPAD_UP);
             return true;
         }
         int c = event.getUnicodeChar();
@@ -305,6 +310,26 @@ public class GLKInputConnection extends BaseInputConnection {
         }
         Log.w(TAG, "GLKInputConnection: no hosting GLKActivity, key dropped");
         return false;
+    }
+
+    /** Up / Down while a line is being typed. In "press a key" mode they are left alone, as before. */
+    private boolean isHistoryKey(int code) {
+        return (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)
+                && !mView.charRequested() && mView.isAcceptingLineInput();
+    }
+
+    /** The keyboard's arrow keys: command history, like the command board's previous / next. */
+    private void recallCommand(boolean older) {
+        if (isStale()) {
+            return;
+        }
+        removeComposingSpans(mEditable); // finalise whatever the IME was composing
+        pushToView();                    // so a half-typed line is kept for Down to bring back
+        route(older ? GLKConstants.keycode_Up : GLKConstants.keycode_Down);
+        // Take the recalled line at once: a late call from the keyboard must not put the old text back.
+        mEditable.replace(0, mEditable.length(), mView.getInputBuffer());
+        Selection.setSelection(mEditable, mEditable.length());
+        mView.restartSystemIme();
     }
 
     /** Backspace delivered as a key event in line mode: edit mEditable like the IME would. */
