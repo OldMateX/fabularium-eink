@@ -63,6 +63,15 @@ public final class AutoSave {
         return (mDir == null) ? 0 : new File(mDir, FILE).lastModified();
     }
 
+    /** The player chose "Clear" on the restore pop-up. The older auto-previous file is left alone. */
+    public synchronized boolean deleteSave() {
+        if (mDir == null) {
+            return false;
+        }
+        File save = new File(mDir, FILE);
+        return !save.exists() || save.delete();
+    }
+
     /** True until the player has been asked (or there was nothing to ask about). */
     public synchronized boolean restoreUndecided() {
         if (!mRestoreDecided && !hasSave()) {

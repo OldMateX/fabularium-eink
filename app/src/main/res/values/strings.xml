@@ -99,6 +99,8 @@
 
     <string name="glk_exit_prompt">\n\u2014 Game over. Press any key to exit. \u2014</string>
     <string name="glk_autorestore_title">Restore autosave?</string>
+    <string name="glk_autorestore_clear">Clear</string>
+    <string name="glk_autorestore_clear_failed">Couldn\'t delete the autosave file.</string>
     <string name="glk_autorestore_message">Carry on from the game autosaved on %1$s?</string>
     <string name="glk_autosave_failed">Autosave didn\'t work here. Save by hand to be safe.</string>
     <string name="glk_autorestore_failed">Couldn\'t restore the autosave. Type RESTORE and pick auto.glksave.</string>

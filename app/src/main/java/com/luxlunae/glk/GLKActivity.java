@@ -795,6 +795,17 @@ Intent intent = getIntent();
                         mLastAutoSaveMs = SystemClock.elapsedRealtime();
                     }
                 })
+                .setNeutralButton(R.string.glk_autorestore_clear, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        mRestoreDialog = null;
+                        if (!mModel.mAutoSave.deleteSave()) {
+                            Toast.makeText(GLKActivity.this, R.string.glk_autorestore_clear_failed, Toast.LENGTH_LONG).show();
+                        }
+                        mModel.mAutoSave.setRestoreDecided();
+                        mLastAutoSaveMs = SystemClock.elapsedRealtime();
+                    }
+                })
                 .show();
     }
 
