@@ -66,7 +66,7 @@ Prefer the emulator. Fall back to the real device over adb.
 avdmanager create avd -n eink30 -k "system-images;android-30;google_apis;x86_64" -d pixel_c
 emulator -avd eink30 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
 adb install -r app/build/outputs/apk/release/app-release.apk
-adb shell am start -n io.davidar.fabularium/com.luxlunae.fabularium.MainActivity
+adb shell am start -n io.github.oldmatex.fabularium.eink/com.luxlunae.fabularium.MainActivity
 adb exec-out screencap -p > shot.png
 ```
 
@@ -85,12 +85,11 @@ density AVD than `pixel_c` (2560x1800) are the next things to try.
   `adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png x.png && adb shell rm /sdcard/s.png`.
   Screenshots are landscape 1872x1404, and `adb shell input tap X Y` uses the
   same coordinates.
-- **Signature conflict:** the user may have the F-Droid build of
-  `io.davidar.fabularium` installed, which is signed with a different key.
-  `adb install` fails until it's uninstalled. Ask before uninstalling, because
-  that wipes the app's data.
+- **Signature conflict:** debug builds and release builds are signed with
+  different keys, so `adb install` of one over the other fails until the app is
+  uninstalled. Ask before uninstalling, because that wipes the app's data.
 - Grant storage without the UI:
-  `adb shell pm grant io.davidar.fabularium android.permission.WRITE_EXTERNAL_STORAGE`
+  `adb shell pm grant io.github.oldmatex.fabularium.eink android.permission.WRITE_EXTERNAL_STORAGE`
   (and `READ_EXTERNAL_STORAGE`).
 - After a fresh install, the on-device `/sdcard/Fabularium/fab.ini` may still
   be the old upstream copy. Back it up, then `adb push app/src/main/assets/fab.ini /sdcard/Fabularium/fab.ini`.
@@ -102,7 +101,7 @@ density AVD than `pixel_c` (2560x1800) are the next things to try.
   `https://ifarchive.org/if-archive/games/zcode/Advent.z5`. Push it to
   `/sdcard/Fabularium/Games/`, then tap refresh in the Play tab.
 
-Package/application id: `io.davidar.fabularium`. Activities live in
+Package/application id: `io.github.oldmatex.fabularium.eink`. Activities live in
 `com.luxlunae.fabularium` (library UI) and `com.luxlunae.glk.GLKActivity` (the
 game, which runs in the separate `:GLKActivity` process).
 

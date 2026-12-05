@@ -21,7 +21,7 @@
 #   ------------------------------------------------
 #   (e-reader must be connected via USB with USB debugging enabled)
 #
-#   cmd /c 'adb exec-out "run-as io.davidar.fabularium cat databases/IFictionMetadata.db" > ~\Downloads\IFictionMetadata.db'
+#   cmd /c 'adb exec-out "run-as io.github.oldmatex.fabularium.eink cat databases/IFictionMetadata.db" > ~\Downloads\IFictionMetadata.db'
 #
 #   Step 2: Verify the database is valid
 #   ------------------------------------------------
@@ -72,7 +72,7 @@ Write-Host "Using DB: $($db.FullName)" -ForegroundColor Cyan
 # Verify the DB is valid
 $tables = & sqlite3 $db.FullName ".tables" 2>&1
 if ($LASTEXITCODE -ne 0 -or $tables -notmatch "ifmetadata") {
-    Write-Error "Database is invalid or missing the 'ifmetadata' table. Try re-pulling it with: cmd /c 'adb exec-out `"run-as io.davidar.fabularium cat databases/IFictionMetadata.db`" > `$($db.FullName)'"
+    Write-Error "Database is invalid or missing the 'ifmetadata' table. Try re-pulling it with: cmd /c 'adb exec-out `"run-as io.github.oldmatex.fabularium.eink cat databases/IFictionMetadata.db`" > `$($db.FullName)'"
     exit 1
 }
 

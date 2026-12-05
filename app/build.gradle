@@ -1,19 +1,40 @@
 apply plugin: 'com.android.application'
 
+// Release signing key. keystore.properties (next to settings.gradle) is private and not
+// in git: storeFile, storePassword, keyAlias, keyPassword.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+} else {
+    logger.warn('WARNING: no keystore.properties - release builds are signed with the DEBUG key. Do not share them.')
+}
+
 android {
     compileSdk 35
     ndkVersion '25.2.9519653'
 
     defaultConfig {
-        applicationId 'io.davidar.fabularium'
+        applicationId 'io.github.oldmatex.fabularium.eink'
         minSdk 19
         targetSdk 28
+    }
+
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            release {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig keystorePropsFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
 
