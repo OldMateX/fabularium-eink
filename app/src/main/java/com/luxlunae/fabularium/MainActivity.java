@@ -280,6 +280,16 @@ public class MainActivity extends AppCompatActivity
                     // Copied only if missing, so the user's edits are never overwritten
                     "/" + CoverSize.INI_NAME, GLKConstants.getDir(this, null).concat(CoverSize.INI_NAME)};
 
+            // Nothing missing (the usual case): don't start the task or show its pop-up.
+            // Entries are (asset, destination) pairs.
+            boolean missing = false;
+            for (int i = 1; i < assetDirs.length && !missing; i += 2) {
+                missing = !new java.io.File(assetDirs[i]).exists();
+            }
+            if (!missing) {
+                return;
+            }
+
             // (Re-)create and populate any missing asset directories
             AsyncProgressFragment f = new AsyncProgressFragment();
             getSupportFragmentManager().beginTransaction().add(f, "frag_copyassets").commitAllowingStateLoss();
