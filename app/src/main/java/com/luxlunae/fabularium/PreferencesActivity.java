@@ -498,6 +498,9 @@ public class PreferencesActivity extends Activity {
             if (preference == null || preference instanceof CheckBoxPreference || preference instanceof SwitchPreference) {
                 return;
             }
+            if (key == null) {
+                return;   // a note with no setting behind it (Typography's explanation): keep its text
+            }
             if (preference instanceof ListPreference) {
                 ListPreference listPreference = (ListPreference) preference;
                 // ← NEW: font lists keep their own summary ("… not in Fonts folder" when the font is missing)

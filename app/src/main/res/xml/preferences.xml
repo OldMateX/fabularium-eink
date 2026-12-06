@@ -84,6 +84,11 @@
     </PreferenceScreen>
     <!-- Game screens only. ← Reorganised: fonts, sizes and line spacing first; margins moved into the sub-menu below. -->
     <PreferenceScreen android:title="Typography">
+        <!-- Explains which setting wins. No key, so nothing is saved. -->
+        <Preference
+            android:selectable="false"
+            android:summary="\'Fabularium default\' uses the font set in fab.ini. A font, size or spacing you choose below takes precedence over the main fab.ini, except for settings written in a game\'s own fab.ini (in its folder under GameData), which win for that game."
+            android:title="How these settings are applied" />
         <!-- Story text: font, size, line spacing (text buffer windows). -->
         <ListPreference
             android:defaultValue=""

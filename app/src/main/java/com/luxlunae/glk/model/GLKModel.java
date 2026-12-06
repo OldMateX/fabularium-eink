@@ -868,9 +868,22 @@ public class GLKModel extends AndroidViewModel {
                             return name.endsWith(".ini");
                         }
                     });
-            if (iniFiles != null && iniFiles.length > 0) {
+            // fab.ini if there is one; never info.ini (the game's saved stats, written by the app)
+            String gameIni = null;
+            if (iniFiles != null) {
+                for (String f : iniFiles) {
+                    if (f.equalsIgnoreCase("fab.ini")) {
+                        gameIni = f;
+                        break;
+                    }
+                    if (gameIni == null && !f.equalsIgnoreCase("info.ini")) {
+                        gameIni = f;
+                    }
+                }
+            }
+            if (gameIni != null) {
                 readConfigFile(getApplicationContext(),
-                        new File(mGameDataPath, iniFiles[0]), dm, res.getAssets(), false);   // ← false: a game's own .ini can still set its fonts
+                        new File(mGameDataPath, gameIni), dm, res.getAssets(), false);   // ← false: a game's own .ini can still set its fonts
             }
         }
 
@@ -1088,6 +1101,8 @@ public class GLKModel extends AndroidViewModel {
             int pos;
             int sizeDp;
             int leading = -1;
+            boolean fontFamilySet = false;   // this file named a font family or a single font
+            boolean tfontSeen = false;       // this file maps fonts to styles itself (tfont / gfont lines)
             while ((line = br.readLine()) != null) {
                 lineno++;
                 if (line.length() > 0) {
@@ -1172,8 +1187,15 @@ public class GLKModel extends AndroidViewModel {
                                     case "monofont":
                                     case "propfont":
                                         if (setting.length >= 2) {
-                                            String fontName = setting[1];
+                                            // The family name may have spaces or underscores:
+                                            //   propfont Atkinson Hyperlegible Next  /  propfont Linux_Libertine
+                                            StringBuilder famName = new StringBuilder(setting[1]);
+                                            for (int w = 2; w < setting.length; w++) {
+                                                famName.append(' ').append(setting[w]);
+                                            }
+                                            String fontName = famName.toString();
                                             String prefix = setting[0].substring(0, 4);
+                                            fontFamilySet = true;
                                             try {
                                                 switch (fontName.toLowerCase().trim()) {
                                                     case "liberation_mono":
@@ -1194,10 +1216,20 @@ public class GLKModel extends AndroidViewModel {
                                                         storeFont(c, "linbb", assetMgr, fonts, prefix.concat("b"));
                                                         storeFont(c, "linbz", assetMgr, fonts, prefix.concat("z"));
                                                         break;
-                                                    default:
-                                                        // don't do anything
-                                                        GLKLogger.error("    Couldn't process font family " + fontName);
+                                                    default: {
+                                                        // any built-in family or full family in the Fonts folder
+                                                        String fam = fontName.replace('_', ' ');
+                                                        Map<String, Typeface> famFonts = FontLibrary.gameOverrides(c,
+                                                                prefix.equals("prop") ? fam : null,
+                                                                prefix.equals("mono") ? fam : null);
+                                                        if (famFonts.isEmpty()) {
+                                                            GLKLogger.error("    Couldn't process font family '" + fontName
+                                                                    + "' (not installed, missing a style, or not fixed-width for monofont)");
+                                                        } else {
+                                                            fonts.putAll(famFonts);
+                                                        }
                                                         break;
+                                                    }
                                                 }
                                             } catch (RuntimeException e) {
                                                 GLKLogger.error("    Could not set font '" + setting[1] + "': " + e.getMessage());
@@ -1247,6 +1279,7 @@ public class GLKModel extends AndroidViewModel {
                                     case "propz":
                                         if (setting.length >= 2) {
                                             String fontName = setting[1];
+                                            fontFamilySet = true;
                                             try {
                                                 storeFont(c, fontName, assetMgr, fonts, setting[0]);
                                             } catch (RuntimeException e) {
@@ -1278,6 +1311,10 @@ public class GLKModel extends AndroidViewModel {
                                         break;
                                     case "leading":
                                     case "tleading":
+                                        if (applyFontPrefs) {
+                                            GLKLogger.debug("    Ignoring line spacing in the main fab.ini: it comes from Settings (use a game's own fab.ini).");
+                                            break;
+                                        }
                                         if (setting.length >= 2) {
                                             if (setting[1].endsWith("%")) {
                                                 // if any exception is thrown, will be caught
@@ -1293,6 +1330,10 @@ public class GLKModel extends AndroidViewModel {
                                         }
                                         break;
                                     case "gleading":
+                                        if (applyFontPrefs) {
+                                            GLKLogger.debug("    Ignoring 'gleading' in the main fab.ini: it comes from Settings (use a game's own fab.ini).");
+                                            break;
+                                        }
                                         if (setting.length >= 2) {
                                             if (setting[1].endsWith("%")) {
                                                 // if any exception is thrown, will be caught
@@ -1302,7 +1343,19 @@ public class GLKModel extends AndroidViewModel {
                                             }
                                         }
                                         break;
+                                    case "tspacing":
+                                        // Letter spacing of story text, in em (0.05 = a twentieth of the font size). Game's own fab.ini only.
+                                        if (applyFontPrefs) {
+                                            GLKLogger.debug("    Ignoring 'tspacing' in the main fab.ini: it comes from Settings (use a game's own fab.ini).");
+                                        } else if (setting.length >= 2) {
+                                            mLetterSpacingTextBuf = Math.max(0f, Math.min(0.5f, Float.parseFloat(setting[1])));
+                                        }
+                                        break;
                                     case "propsize":
+                                        if (applyFontPrefs) {
+                                            GLKLogger.debug("    Ignoring 'propsize' in the main fab.ini: sizes come from Settings (use a game's own fab.ini).");
+                                            break;
+                                        }
                                         if (setting.length >= 2) {
                                             propsize = Float.valueOf(setting[1]);
                                             if (propsize > 0) {
@@ -1312,6 +1365,10 @@ public class GLKModel extends AndroidViewModel {
                                         }
                                         break;
                                     case "monosize":
+                                        if (applyFontPrefs) {
+                                            GLKLogger.debug("    Ignoring 'monosize' in the main fab.ini: sizes come from Settings (use a game's own fab.ini).");
+                                            break;
+                                        }
                                         if (setting.length >= 2) {
                                             monosize = Float.valueOf(setting[1]);
                                             if (monosize > 0) {
@@ -1321,6 +1378,10 @@ public class GLKModel extends AndroidViewModel {
                                         }
                                         break;
                                     case "gsize":
+                                        if (applyFontPrefs) {
+                                            GLKLogger.debug("    Ignoring 'gsize' in the main fab.ini: sizes come from Settings (use a game's own fab.ini).");
+                                            break;
+                                        }
                                         if (setting.length >= 2) {
                                             gsize = Float.valueOf(setting[1]);
                                             if (gsize > 0) {
@@ -1330,6 +1391,10 @@ public class GLKModel extends AndroidViewModel {
                                         }
                                         break;
                                     case "tsize":
+                                        if (applyFontPrefs) {
+                                            GLKLogger.debug("    Ignoring 'tsize' in the main fab.ini: sizes come from Settings (use a game's own fab.ini).");
+                                            break;
+                                        }
                                         if (setting.length >= 2) {
                                             tsize = Float.valueOf(setting[1]);
                                             if (tsize > 0) {
@@ -1339,11 +1404,13 @@ public class GLKModel extends AndroidViewModel {
                                         }
                                         break;
                                     case "gfont":
+                                        tfontSeen = true;
                                         if (setting.length >= 3) {
                                             setFont(fonts, mDefaultStylesTextGrid, setting[1], setting[2], propsize, monosize, dm);
                                         }
                                         break;
                                     case "tfont":
+                                        tfontSeen = true;
                                         if (setting.length >= 3) {
                                             setFont(fonts, mDefaultStylesTextBuf, setting[1], setting[2], propsize, monosize, dm);
                                         }
@@ -1571,6 +1638,20 @@ public class GLKModel extends AndroidViewModel {
             if (leading > 0) {
                 mDefaultLeadingTextBuf = Math.max(leading / propsize, 1f);
                 //mDefaultLeadingTextGrid = Math.max(leading / mDefaultFontSizeTextGrid, 1f);
+            }
+            if (fontFamilySet && !tfontSeen) {
+                // The file chose fonts but has no tfont / gfont lines (a short game fab.ini):
+                // use the same style mapping as the standard fab.ini.
+                String[] tMap = {"propr", "propi", "monor", "propb", "propb", "propz", "propi", "propr", "propb", "propr", "propr"};
+                String[] gMap = {"monor", "monoi", "monor", "monob", "monob", "monoz", "monoi", "monor", "monoz", "monor", "monor"};
+                try {
+                    for (int st = 0; st < tMap.length; st++) {
+                        setFont(fonts, mDefaultStylesTextBuf, String.valueOf(st), tMap[st], propsize, monosize, dm);
+                        setFont(fonts, mDefaultStylesTextGrid, String.valueOf(st), gMap[st], propsize, monosize, dm);
+                    }
+                } catch (RuntimeException e) {
+                    GLKLogger.error("    Could not apply fonts to styles: " + e.getMessage());
+                }
             }
             if (mTADSStatusStyle != null) {
                 setTextColor(mTADSStatusStyle, mTadsColors[TADS_COLOR_STATUSTEXT], mTadsColors[TADS_COLOR_STATUSBG]);
