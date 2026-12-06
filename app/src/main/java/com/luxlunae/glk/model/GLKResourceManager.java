@@ -32,6 +32,7 @@ import com.luxlunae.glk.GLKCharsetManager;
 import com.luxlunae.glk.GLKConstants;
 import com.luxlunae.glk.GLKLogger;
 import com.luxlunae.glk.GLKUtils;
+import com.luxlunae.glk.ImageContrast;
 import com.luxlunae.glk.model.stream.file.GLKFileRef;
 import com.luxlunae.glk.model.stream.file.GLKMemoryStream;
 import com.luxlunae.glk.model.stream.sound.GLKSoundStream;
@@ -240,6 +241,9 @@ public class GLKResourceManager {
             }
 
             if (img != null) {
+                if (mModel.mImageContrast) {
+                    img = ImageContrast.apply(img);   // e-ink: greyscale, stronger contrast
+                }
                 drawable = new GLKDrawable(res, img, imgID);
                 int w = (width > 0) ? width : (sizeInDp ? GLKUtils.dpToPx(img.getWidth(), dm) : img.getWidth());
                 int h = (height > 0) ? height : (sizeInDp ? GLKUtils.dpToPx(img.getHeight(), dm) : img.getHeight());

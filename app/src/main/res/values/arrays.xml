@@ -52,6 +52,17 @@
         <item>7</item>
     </string-array>
 
+    <string-array name="imageContrastNames">
+        <item>Automatic (on in E-ink mode)</item>
+        <item>On</item>
+        <item>Off</item>
+    </string-array>
+    <string-array name="imageContrastVals">
+        <item>auto</item>
+        <item>on</item>
+        <item>off</item>
+    </string-array>
+
     <string-array name="borderStyleNames">
         <item>Always show borders</item>
         <item>Never show borders</item>

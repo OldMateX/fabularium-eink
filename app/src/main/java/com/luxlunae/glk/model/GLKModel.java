@@ -47,6 +47,8 @@ import com.luxlunae.glk.GLKCharsetManager;
 import com.luxlunae.glk.GLKConstants;
 import com.luxlunae.glk.GLKLogger;
 import com.luxlunae.glk.GLKUtils;
+import com.luxlunae.glk.ImageContrast;
+import com.luxlunae.fabularium.ThemePrefs;
 import com.luxlunae.glk.controller.GLKController;
 import com.luxlunae.glk.controller.GLKEvent;
 import com.luxlunae.glk.model.stream.GLKStreamManager;
@@ -215,6 +217,8 @@ public class GLKModel extends AndroidViewModel {
     public int mBorderColor;
     public boolean mEnableSounds;
     public boolean mEnableGraphics;
+    /** Greyscale + stronger contrast for pictures (see ImageContrast). */
+    public boolean mImageContrast;
     public int mBackgroundColor;
     public int mHyperlinkColor;
     public boolean mSubPixel = true;
@@ -728,6 +732,9 @@ public class GLKModel extends AndroidViewModel {
         mAutoResizeLargeImages = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_DEFAULT_AUTO_RESIZE_LARGE_IMAGES, true);
 
         mEnableGraphics = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_ENABLE_GRAPHICS, true);
+        String contrast = sharedPref.getString(ImageContrast.KEY, ImageContrast.AUTO);
+        mImageContrast = ImageContrast.ON.equals(contrast)
+                || (!ImageContrast.OFF.equals(contrast) && sharedPref.getBoolean(ThemePrefs.KEY_EINK, false));
         mEnableSounds = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_ENABLE_SOUNDS, true);
         mEnableHyperlinks = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_ENABLE_HYPERLINKS, true);
         mEnableDateTime = sharedPref.getBoolean(PreferencesActivity.KEY_PREF_ENABLE_DATETIME, true);

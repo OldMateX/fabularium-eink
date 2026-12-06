@@ -311,6 +311,13 @@
             android:key="pref_autoResizeLargeImages"
             android:summary="If enabled, images that exceed their parent window's width will be rescaled to fit."
             android:title="Auto-resize large images" />
+        <ListPreference
+            android:defaultValue="auto"
+            android:entries="@array/imageContrastNames"
+            android:entryValues="@array/imageContrastVals"
+            android:key="pref_image_contrast"
+            android:summary="Show game pictures in greyscale with stronger contrast, so they are easier to see on e-ink. Takes effect the next time you start a game."
+            android:title="Picture contrast" />
     </PreferenceScreen>
     <!-- ← was "File management". Same settings. -->
     <PreferenceScreen android:title="Files &amp; Folders">
