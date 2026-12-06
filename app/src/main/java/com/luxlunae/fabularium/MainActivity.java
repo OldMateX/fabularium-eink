@@ -49,7 +49,7 @@ import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.GridView;
 import android.widget.Toast;
-import androidx.preference.PreferenceManager;
+import android.preference.PreferenceManager;   // framework one: preferences.xml uses android.preference classes
 
 import com.luxlunae.fabularium.create.ProjectSelectorFragment;
 import com.luxlunae.fabularium.explore.FileListAdapter;
