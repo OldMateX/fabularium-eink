@@ -1,14 +1,14 @@
 # Fabularium (e-ink fork)
 
-This fork targets **e-ink Android tablets**. It uses a high-contrast black-on-white theme throughout (library, file browser, editor, dialogs, built-in keyboard, in-game defaults), with no animations or shadows, and an updated build toolchain (AGP 7.4, Gradle 7.6, JDK 17, NDK r25). See [AGENTS.md](AGENTS.md) for build, test and theming notes.
+This fork targets **e-ink Android tablets**. It uses a high-contrast black-on-white theme throughout (library, file browser, editor, dialogs, built-in keyboard, in-game defaults). E-ink mode has minimal animations and shadows, and an updated build toolchain (AGP 7.4, Gradle 7.6, JDK 17, NDK r25). See [AGENTS.md](AGENTS.md) for build, test and theming notes.
 
-If you already had Fabularium installed, use *Reset config files* from the game library's overflow menu to pick up the e-ink in-game colour defaults.
+If you already had Fabularium installed, use *Import Fabularium Data* from the game library's overflow menu to Import your Game Library and Metadata, and rename the GameData subfolders according to the same naming convention as Gargoyle so that instead of being named for the Interactive Fiction Database ID number they're named for the game's name and extension. *Create E-ink Covers* makes cover images available that work better 
 
----
+I've forked the work of Aex12 to add some tweaks for my own Eink usability. Including an update of Java and (more details) so that Day / Night theming is possible with the idea of also being compatible with LED and OLED tablets and phones.
 
-I've forked the hard work of Aex12 to add some tweaks for my own Eink usability. Firstly I've tweaked the metadata import to have some bulk options, as well as fixed some weird display issues where the html code appeared instead of *&*, *'*, *"* marks and line breaks not appearing in the imported metadata. The rest is just usability tweaks for myself:
+I've tweaked the original metadata import to have some bulk options, as well as fixed some weird display issues where the html code appeared instead of *&*, *'*, *"* marks and line breaks not appearing in the imported metadata. The rest is just usability tweaks for myself (and hopefully others):
 - Page Up / Down using volume buttons
-- An always on Command Keyboard
+- A Command Keyboard (toggleable, and editable in the same way as keyboard.ini)
 - Autosave every 5 minutes and when you leave the app, with an offer to restore next time (`autosave` in fab.ini sets the minutes; 0 turns it off)
 
 ---
