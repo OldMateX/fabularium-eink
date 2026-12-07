@@ -1,3 +1,6 @@
+<img width="3000" height="4000" alt="20261207_131820" src="https://github.com/user-attachments/assets/d8c840cb-7eb4-48e2-9c2e-9806fc5af46f" />
+<img width="2756" height="3129" alt="20261206_132601~2" src="https://github.com/user-attachments/assets/4f2fdde7-ce6c-4ccf-8900-408f8616970e" />
+<img width="1080" height="2340" alt="Screenshot_20261206_132646_Fabularium-Eink" src="https://github.com/user-attachments/assets/3a757417-5944-45a8-9a95-60330a633424" />
 # Fabularium (e-ink fork)
 
 This fork targets **e-ink Android tablets**. It uses a high-contrast black-on-white theme throughout (library, file browser, editor, dialogs, built-in keyboard, in-game defaults). E-ink mode has minimal animations and shadows, and an updated build toolchain (AGP 7.4, Gradle 7.6, JDK 17, NDK r25). See [AGENTS.md](AGENTS.md) for build, test and theming notes.
