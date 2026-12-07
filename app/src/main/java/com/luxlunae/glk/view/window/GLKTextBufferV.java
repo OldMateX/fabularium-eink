@@ -38,6 +38,7 @@ import android.text.Spanned;
 import android.text.StaticLayout;
 import android.text.style.CharacterStyle;
 import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
 
@@ -672,6 +673,41 @@ public class GLKTextBufferV extends GLKTextWindowV implements HVScrollView.Scrol
     // ------------------------------------------------------------------
     // Drawing
     // ------------------------------------------------------------------
+
+    // ← NEW: TalkBack. This view draws its text itself, so a screen reader sees nothing unless the
+    //   text is handed over. We offer the story so far (plain text, the last A11Y_MAX_CHARS characters,
+    //   which is far more than a screen) as the view's description. Touching the text then reads it, and
+    //   TalkBack's reading controls (by line, sentence, word, character) can step through it. New output
+    //   is still announced as it arrives (see flush), so this does not repeat it.
+    private static final int A11Y_MAX_CHARS = 20000;
+
+    @Nullable
+    private CharSequence accessibleText() {
+        int n = mOutput.length();
+        if (n == 0) {
+            return null;
+        }
+        return mOutput.subSequence(Math.max(0, n - A11Y_MAX_CHARS), n).toString();
+    }
+
+    @Override
+    public CharSequence getContentDescription() {
+        CharSequence t = accessibleText();
+        return t != null ? t : super.getContentDescription();
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(@NonNull AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        CharSequence t = accessibleText();
+        if (t != null) {
+            info.setContentDescription(t);
+            info.setMovementGranularities(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER
+                    | AccessibilityNodeInfo.MOVEMENT_GRANULARITY_WORD
+                    | AccessibilityNodeInfo.MOVEMENT_GRANULARITY_LINE
+                    | AccessibilityNodeInfo.MOVEMENT_GRANULARITY_PARAGRAPH);
+        }
+    }
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
