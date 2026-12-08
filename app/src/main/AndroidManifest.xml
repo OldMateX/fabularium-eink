@@ -36,6 +36,13 @@
             android:process=":GLKActivity"
             android:theme="@style/Theme.Fabularium.EInk.Translucent" />   
 
+        <!-- Starts a game by IFID for other apps (e-ink launcher bookshelves); no screen of its own -->
+        <activity
+            android:name=".play.PlayGameActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <activity android:name=".PreferencesActivity" />
 
         <activity
