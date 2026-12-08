@@ -46,6 +46,9 @@ final class GameInfoSync {
     /** [metadata] keys, in file order. */
     private static final String[] KEYS = {"title", "author", "headline", "genre", "first_published", "language", "series", "description"};
 
+    /** Extra [metadata] key that only lives in info.ini (not in the library database). */
+    static final String ESTIMATED_MINUTES = "estimated_minutes";
+
     private GameInfoSync() {
     }
 
@@ -86,6 +89,12 @@ final class GameInfoSync {
                         changed = true;
                     }
                 }
+            }
+            // Not stored in the library: a rough total play time (in minutes) you can type in; Readblio
+            // uses it for "about N min left" and a progress bar. Only added if missing, never overwritten.
+            if (!g.has(GameInfoFile.METADATA, ESTIMATED_MINUTES)) {
+                g.set(GameInfoFile.METADATA, ESTIMATED_MINUTES, "");
+                changed = true;
             }
             // [game]: reference only
             String ifid = (ifr.ifids != null && ifr.ifids.length > 0) ? ifr.ifids[0] : "";
