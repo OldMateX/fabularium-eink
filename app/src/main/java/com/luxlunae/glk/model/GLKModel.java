@@ -1689,7 +1689,9 @@ public class GLKModel extends AndroidViewModel {
         try {
             StringBuilder status = new StringBuilder();
             StringBuilder story = new StringBuilder();
+            StringBuilder dbgWins = new StringBuilder();   // TEMPORARY (see dumpStatsDebug)
             for (GLKWindowM w = mStreamMgr.getNextWindow(null); w != null; w = mStreamMgr.getNextWindow(w)) {
+                dbgWins.append(w.getClass().getSimpleName()).append(' ');
                 if (w instanceof com.luxlunae.glk.model.stream.window.GLKTextGridM) {
                     status.append(((com.luxlunae.glk.model.stream.window.GLKTextGridM) w).getText());
                 } else if (w instanceof com.luxlunae.glk.model.stream.window.GLKTextBufferM) {
@@ -1700,8 +1702,47 @@ public class GLKModel extends AndroidViewModel {
             long wall = System.currentTimeMillis();
             mPlayStats.onStatusText(status.toString(), now, wall);
             mPlayStats.onStoryText(story.toString(), now, wall);
+            mDbgWins = dbgWins.toString();
+            dumpStatsDebug(status.toString(), story.toString(), now);   // TEMPORARY: remove once score reading is sorted
         } catch (RuntimeException e) {
             GLKLogger.warn("GLKModel: couldn't update play stats: " + e);   // stats must never break the game
+        }
+    }
+
+    // TEMPORARY diagnostics: writes GameData/<game>/stats-debug.txt with the raw status line, the last
+    // story text that mentioned score / moves / turns, and what ScoreParser made of them.
+    private String mDbgStatus = "";
+    private String mDbgStory = "";
+    private int mDbgCalls;
+    private String mDbgWins = "";
+    private long mDbgLastWrite = -10000;
+
+    private void dumpStatsDebug(String status, String story, long nowMs) {
+        try {
+            mDbgCalls++;
+            boolean changed = !status.equals(mDbgStatus) || mDbgCalls <= 5;
+            mDbgStatus = status;
+            String low = story.toLowerCase(java.util.Locale.ROOT);
+            if (low.contains("score") || low.contains("moves") || low.contains("turns") || low.contains("rank")) {
+                mDbgStory = story.length() > 1500 ? story.substring(story.length() - 1500) : story;
+                changed = true;
+            }
+            if (!changed || nowMs - mDbgLastWrite < 3000 || mGameDataPath == null) {
+                return;
+            }
+            mDbgLastWrite = nowMs;
+            StringBuilder sb = new StringBuilder();
+            sb.append("trackStats calls so far: ").append(mDbgCalls).append('\n');
+            sb.append("windows: ").append(mDbgWins).append('\n');
+            sb.append("--- status line (raw, between the ||) ---\n||").append(status).append("||\n");
+            sb.append("parseStatus: ").append(ScoreParser.parseStatus(status)).append('\n');
+            sb.append("--- last story text that mentioned score/moves/turns/rank ---\n").append(mDbgStory).append('\n');
+            sb.append("parseReply: ").append(ScoreParser.parseReply(mDbgStory)).append('\n');
+            java.io.File f = new java.io.File(mGameDataPath, "stats-debug.txt");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) {
+                o.write(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (Exception | Error ignored) {
         }
     }
 
