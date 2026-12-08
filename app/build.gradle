@@ -14,8 +14,16 @@ android {
     compileSdk 35
     ndkVersion '25.2.9519653'
 
+    // BrailleSense build: .\gradlew.bat assembleRelease "-PbrailleSense=true"
+    // The BrailleSense screen reader only passes braille keys to apps whose package name starts with
+    // com.extra.han., and the device is arm64. The normal e-ink build is unchanged.
+    def brailleSense = project.hasProperty('brailleSense')
+
     defaultConfig {
-        applicationId 'io.github.oldmatex.fabularium.eink'
+        applicationId brailleSense ? 'com.extra.han.fabularium' : 'io.github.oldmatex.fabularium.eink'
+        if (brailleSense) {
+            ndk { abiFilters 'arm64-v8a' }
+        }
         minSdk 19
         targetSdk 28
         multiDexEnabled true   // over 64K methods; Android 4.4 also needs the library below
