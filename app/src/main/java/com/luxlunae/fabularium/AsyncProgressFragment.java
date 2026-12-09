@@ -63,6 +63,7 @@ public class AsyncProgressFragment extends Fragment {
     private AlertDialog mProgressDialog;   // ← was ProgressDialog: framework dialog that ignored our e-ink dialog theme (shadow, spinner)
     private String mProgressMessage;
     private boolean mIsTaskRunning = false;
+    private boolean mQuiet = false;   // ← NEW: run without the blocking "Please wait" pop-up (metadata downloads)
     private AsyncTask mTask;
 
     @Override
@@ -156,6 +157,8 @@ public class AsyncProgressFragment extends Fragment {
 
     public void downloadMetadata(@NonNull Resources res, @NonNull DownloadMetadataCallback callback, @NonNull Context c, @NonNull String serverUrl, @NonNull MetadataStore store, @NonNull String[] ifids) {
         if (!mIsTaskRunning) {
+            mQuiet = true;   // ← NEW: in the background; the library stays usable
+            android.widget.Toast.makeText(c, R.string.msg_library_metadata_in_background, android.widget.Toast.LENGTH_SHORT).show();
             mTask = new DownloadMetadataTask(this, serverUrl, callback, c, store);
             mProgressMessage = res.getString(R.string.progress_spinner_downloading_metadata);
             ((DownloadMetadataTask) mTask).execute(ifids);
@@ -174,6 +177,8 @@ public class AsyncProgressFragment extends Fragment {
 	
     public void downloadTextOnlyMetadata(@NonNull Resources res, @NonNull DownloadMetadataCallback callback, @NonNull Context c, @NonNull String serverUrl, @NonNull IFictionRecord[] ifrs) {
         if (!mIsTaskRunning) {
+            mQuiet = true;   // ← NEW
+            android.widget.Toast.makeText(c, R.string.msg_library_metadata_in_background, android.widget.Toast.LENGTH_SHORT).show();
             mTask = new DownloadTextOnlyTask(this, serverUrl, callback, c);
             mProgressMessage = res.getString(R.string.progress_spinner_downloading_metadata);
             ((DownloadTextOnlyTask) mTask).execute(ifrs);
@@ -186,7 +191,7 @@ public class AsyncProgressFragment extends Fragment {
         // If we are returning here from a screen orientation
         // and the AsyncTask is still working, re-create and display the
         // progress dialog.
-        if (mIsTaskRunning) {
+        if (mIsTaskRunning && !mQuiet) {
             FragmentActivity act = getActivity();
             if (act != null) {
                 mProgressDialog = showProgressDialog(act);   // ← was ProgressDialog.show(...)
@@ -217,6 +222,9 @@ public class AsyncProgressFragment extends Fragment {
 
     public void onTaskStarted() {
         mIsTaskRunning = true;
+        if (mQuiet) {
+            return;   // ← NEW: background task, no pop-up
+        }
         FragmentActivity act = getActivity();
         if (act != null) {
             mProgressDialog = showProgressDialog(act);   // ← was ProgressDialog.show(...)
@@ -228,6 +236,7 @@ public class AsyncProgressFragment extends Fragment {
             mProgressDialog.dismiss();
         }
         mIsTaskRunning = false;
+        mQuiet = false;
     }
 
     @Override

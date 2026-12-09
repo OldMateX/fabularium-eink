@@ -247,6 +247,8 @@
     <string name="msg_library_could_not_reset_standard_adrift_5">Could not reset standard ADRIFT 5 library: %1$s</string>
     <string name="msg_library_metadata_server_url_in_settings_is">Metadata server url in settings is blank.</string>
     <string name="msg_library_no_games_in_the_library">No games in the library.</string>
+    <string name="msg_library_metadata_in_background">Downloading metadata in the background…</string>
+    <string name="msg_library_metadata_background_done">Metadata updated for %1$d game(s).</string>
     <string name="msg_library_no_games_missing_metadata">No games missing metadata.</string>
     <string name="msg_library_cannot_find_ifid_in_the_database">"Cannot find IFID %1$s in the database.  You need to refresh it."</string>
     <string name="msg_library_cannot_load_game_file_doesnt_exist">"Cannot load game, file %1$s doesn\'t exist.  You need to refresh the database."</string>

@@ -951,12 +951,11 @@ public class GameSelectorFragment extends Fragment
         if (nDone < ifrs.length) {
             FabLogger.error("Unable to download all the metadata: " + lastErrorMsg);
             int failed = ifrs.length - nDone;
-            new AlertDialog.Builder(act)
-                .setTitle(act.getString(R.string.msg_library_game_s_failed_to_update, failed))
-                .setMessage(lastErrorMsg)
-                .setPositiveButton(R.string.dialog_ok, null)
-                .show();
-        }   
+            // ← NEW: the download ran in the background, so report quietly (details are in the log)
+            Toast.makeText(act, act.getString(R.string.msg_library_game_s_failed_to_update, failed), Toast.LENGTH_LONG).show();
+        } else if (nDone > 0) {
+            Toast.makeText(act, act.getString(R.string.msg_library_metadata_background_done, nDone), Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** IFIDs of the games matching selection (null = all). Cheap: the records themselves are read later. */
