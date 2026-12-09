@@ -52,12 +52,19 @@ public final class ScoreParser {
         public Integer turns;
         @Nullable
         public String rank;
+        /**
+         * Status line only: an UNLABELLED whole number at the right-hand end of a row, e.g. Lost Pig's
+         * " Gnome Room          6". Not used on its own (it could be score, turns or the time): PlayStats
+         * only trusts it once a reply to SCORE has shown that it is the score (see PlayStats.onStoryText).
+         */
+        @Nullable
+        public Integer trailing;
         /** The line(s) of the score reply, as printed (null for the status line). */
         @Nullable
         public String reply;
 
         public boolean isEmpty() {
-            return score == null && maxScore == null && turns == null && rank == null;
+            return score == null && maxScore == null && turns == null && rank == null && trailing == null;
         }
 
         @Override
@@ -75,6 +82,10 @@ public final class ScoreParser {
     private static final Pattern STATUS_TURNS = Pattern.compile(
             "(?i)\\b(?:moves?|turns?)\\s*:?\\s*(\\d+)\\b");
 
+    /** A number after a gap of 2+ spaces at the end of a status row: "Gnome Room          6". */
+    private static final Pattern STATUS_TRAILING = Pattern.compile(
+            "(?m)\\S[^\\n]*?\\s{2,}(-?\\d+)[ \\t]*$");
+
     // --- score reply ---------------------------------------------------------
 
     /**
@@ -86,6 +97,9 @@ public final class ScoreParser {
     private static final Pattern REPLY_SCORE_MAX = Pattern.compile(
             "(?i)\\b(?:scored|score\\s+is|score\\s+of|score\\s+was|score\\s*:)\\s*(-?\\d+)\\s*(?:points?)?\\s*,?\\s*\\(?\\s*"
                     + "(?:out\\s+of|of|total\\s+of)\\s+(?:a\\s+)?(?:possible|maximum(?:\\s+of)?|total\\s+of)?\\s*(\\d+)");
+    /** "Grunk have 6 out of 7 so far." / "You have 3 points out of a possible 10 so far." */
+    private static final Pattern REPLY_SCORE_SO_FAR = Pattern.compile(
+            "(?i)\\b(-?\\d+)\\s+(?:points?\\s+)?out\\s+of\\s+(?:a\\s+possible\\s+)?(\\d+)(?:\\s+points?)?\\s+so\\s+far\\b");
     /** score only: "Your score is 5." / "You have scored 10 points." */
     private static final Pattern REPLY_SCORE_ONLY = Pattern.compile(
             "(?i)\\b(?:your\\s+score\\s+is|you\\s+have\\s+(?:so\\s+far\\s+)?scored|you've\\s+scored|you\\s+scored)\\s+(-?\\d+)\\b");
@@ -117,6 +131,12 @@ public final class ScoreParser {
         if (m.find()) {
             r.turns = toInt(m.group(1));
         }
+        if (r.score == null && r.turns == null) {
+            m = STATUS_TRAILING.matcher(text);
+            if (m.find()) {
+                r.trailing = toInt(m.group(1));
+            }
+        }
         return r;
     }
 
@@ -139,6 +159,15 @@ public final class ScoreParser {
             r.maxScore = toInt(m.group(2));
             at = m.start();
             end = m.end();
+        }
+        Matcher m3 = REPLY_SCORE_SO_FAR.matcher(text);
+        while (m3.find()) {
+            if (m3.start() > at) {   // a later "N out of M so far" beats an earlier match
+                r.score = toInt(m3.group(1));
+                r.maxScore = toInt(m3.group(2));
+                at = m3.start();
+                end = m3.end();
+            }
         }
         Matcher m2 = REPLY_SCORE_ONLY.matcher(text);
         while (m2.find()) {

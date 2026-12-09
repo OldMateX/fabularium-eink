@@ -51,6 +51,9 @@ public final class PlayStats {
     private Integer mScore, mMaxScore, mTurns;
     @Nullable
     private String mRank;
+    @Nullable
+    private Integer mStatusNumber;           // the unlabelled number at the end of the status line, last seen
+    private boolean mStatusNumberIsScore;    // a reply to SCORE has shown that number is the score (this session)
 
     public PlayStats(@NonNull File infoFile, @NonNull String gameName) {
         mFile = infoFile;
@@ -91,13 +94,26 @@ public final class PlayStats {
 
     /** Text of the status line (all rows of the text grid, joined with \n). */
     public synchronized void onStatusText(@Nullable String text, long nowMs, long wallClockMs) {
-        apply(ScoreParser.parseStatus(text), false);
+        ScoreParser.Result r = ScoreParser.parseStatus(text);
+        mStatusNumber = r.trailing;
+        if (mStatusNumberIsScore && r.score == null && r.trailing != null) {
+            r.score = r.trailing;   // a status line like "Gnome Room      6", known to be the score
+        }
+        apply(r, false);
         maybeSave(nowMs, wallClockMs);
     }
 
     /** New story text; looked at for a reply to SCORE. */
     public synchronized void onStoryText(@Nullable String text, long nowMs, long wallClockMs) {
-        apply(ScoreParser.parseReply(text), true);
+        ScoreParser.Result r = ScoreParser.parseReply(text);
+        // If the unlabelled number on the status line equals the score the game just reported (and isn't just the
+        // turn count), the status line shows the score: follow it from now on, so the score stays current without
+        // the player typing SCORE.
+        if (r.score != null && mStatusNumber != null && mStatusNumber.equals(r.score)
+                && (r.turns == null || !r.turns.equals(mStatusNumber) || r.score == 0)) {
+            mStatusNumberIsScore = true;
+        }
+        apply(r, true);
         maybeSave(nowMs, wallClockMs);
     }
 
