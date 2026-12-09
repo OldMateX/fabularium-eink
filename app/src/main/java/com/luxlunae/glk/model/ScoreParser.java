@@ -118,20 +118,18 @@ public final class ScoreParser {
 
     /**
      * Arthur: The Quest for Excalibur has four scores (chivalry, wisdom, experience, quest). Its SCORE reply is
-     *   "You have 3 chivalry points, 5 wisdom points, 1 experience point, and 12 quest points."
+     *   "You have three chivalry points, five wisdom points, one experience point, and twelve quest points."
+     * (the game prints the numbers as WORDS: "one hundred and ten"; digits are read too)
      * Only the QUEST points count for progress (the game's own bars run 0 to 100, so 100 is the maximum).
      */
     private static final Pattern REPLY_QUEST = Pattern.compile(
-            "(?i)\\byou\\s+have\\b[^.]*?(-?\\d+)\\s+quest\\s+points?\\b");
+            "(?i)\\byou\\s+have\\b[^.]*?\\bquest\\s+points?\\b");
     /** Arthur's rank: "...worthy of the rank of Earl." (ends at a full stop, comma, ! ? ; or the end of the line) */
     private static final Pattern ARTHUR_RANK = Pattern.compile("(?i)\\brank\\s+of\\s+([^.,!?;\\n]+)");
     /** The maximum for the quest points: the game's bars are percentages. */
     public static final int QUEST_MAX = 100;
     /** "[You have earned 2 chivalry points, 1 wisdom point, and 3 quest points.]" / "... earned 5 wisdom points and lost 1 chivalry point]" */
     private static final Pattern QUEST_NOTICE = Pattern.compile("(?i)\\[\\s*you\\s+have\\s+([^\\]]*)\\]");
-    private static final Pattern QUEST_TOKEN = Pattern.compile(
-            "(?i)\\b(earned|lost)\\b|(\\d+)\\s+(chivalry|wisdom|experience|quest)\\s+points?\\b");
-
     private static final int MAX_RANK_LENGTH = 80;   // anything longer is probably not a rank
 
     private ScoreParser() {
@@ -177,13 +175,23 @@ public final class ScoreParser {
         Matcher q = REPLY_QUEST.matcher(text);
         int qAt = -1, qEnd = -1;
         while (q.find()) {
-            r.score = toInt(q.group(1));
-            r.maxScore = QUEST_MAX;
-            qAt = q.start();
-            qEnd = q.end();
+            String[] w = words(q.group());
+            int idx = -1;
+            for (int i = 0; i < w.length - 1; i++) {
+                if (w[i].equals("quest") && w[i + 1].startsWith("point")) {
+                    idx = i;
+                }
+            }
+            Integer v = idx > 0 ? numberBefore(w, idx) : null;
+            if (v != null) {
+                r.score = v;
+                r.maxScore = QUEST_MAX;
+                qAt = q.start();
+                qEnd = q.end();
+            }
         }
         if (qAt >= 0) {
-            // The rank comes in the same reply: "...you have only proven yourself worthy of the rank of Earl."
+            // The rank comes in the same reply: "...you have proven yourself worthy of the rank of king."
             String after = text.substring(qEnd, Math.min(text.length(), qEnd + 600));
             Matcher rk = ARTHUR_RANK.matcher(after);
             if (rk.find()) {
@@ -272,20 +280,95 @@ public final class ScoreParser {
         Integer total = null;
         Matcher n = QUEST_NOTICE.matcher(text);
         while (n.find()) {
+            String[] w = words(n.group(1));
             int sign = 1;
-            Matcher t = QUEST_TOKEN.matcher(n.group(1));
-            while (t.find()) {
-                if (t.group(1) != null) {
-                    sign = t.group(1).equalsIgnoreCase("lost") ? -1 : 1;
-                } else if (t.group(3).equalsIgnoreCase("quest")) {
-                    Integer v = toInt(t.group(2));
+            for (int i = 0; i < w.length; i++) {
+                if (w[i].equals("earned")) {
+                    sign = 1;
+                } else if (w[i].equals("lost")) {
+                    sign = -1;
+                } else if (w[i].equals("quest") && i + 1 < w.length && w[i + 1].startsWith("point")) {
+                    Integer v = numberBefore(w, i);
                     if (v != null) {
-                        total = (total == null ? 0 : total) + sign * v;
+                        total = (total == null ? 0 : total) + sign * Math.abs(v);
                     }
                 }
             }
         }
         return total;
+    }
+
+    // --- numbers written as words (Arthur prints "one hundred and ten") --------
+
+    private static final String[] ONES = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+            "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"};
+    private static final String[] TENS = {"", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"};
+
+    /** Lower-case words and numbers of a text ("twenty-three" gives "twenty", "three"). */
+    private static String[] words(String s) {
+        String t = s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+        return t.isEmpty() ? new String[0] : t.split(" ");
+    }
+
+    /** Value of one number word or digit string, or -1 if the token is not a number. */
+    private static int tokenValue(String t) {
+        if (t.matches("\\d{1,6}")) {
+            return Integer.parseInt(t);
+        }
+        for (int i = 0; i < ONES.length; i++) {
+            if (ONES[i].equals(t)) {
+                return i;
+            }
+        }
+        for (int i = 2; i < TENS.length; i++) {
+            if (TENS[i].equals(t)) {
+                return i * 10;
+            }
+        }
+        return t.equals("hundred") ? 100 : -1;
+    }
+
+    /**
+     * The number written just before word [end]: "... and one hundred and ten chivalry points" read at "chivalry" gives 110.
+     * Takes the run of number words (and "and") immediately before; "no" means 0; "minus"/"negative" before it makes it negative.
+     * Null if there is no number there.
+     */
+    @Nullable
+    private static Integer numberBefore(@NonNull String[] w, int end) {
+        if (end > 0 && w[end - 1].equals("no")) {
+            return 0;
+        }
+        int j = end - 1;
+        while (j >= 0 && (tokenValue(w[j]) >= 0 || w[j].equals("and"))) {
+            j--;
+        }
+        int start = j + 1;
+        while (start < end && w[start].equals("and")) {
+            start++;   // an "and" that belongs to the list, not the number
+        }
+        if (start >= end) {
+            return null;
+        }
+        if (end - start == 1 && w[start].matches("\\d+")) {
+            return tokenValue(w[start]) * (start > 0 && (w[start - 1].equals("minus") || w[start - 1].equals("negative")) ? -1 : 1);
+        }
+        long total = 0, current = 0;
+        for (int i = start; i < end; i++) {
+            if (w[i].equals("and")) {
+                continue;
+            }
+            int v = tokenValue(w[i]);
+            if (v == 100) {
+                current = Math.max(1, current) * 100;
+            } else if (v < 0) {
+                return null;
+            } else {
+                current += v;
+            }
+        }
+        total += current;
+        boolean negative = start > 0 && (w[start - 1].equals("minus") || w[start - 1].equals("negative"));
+        return (int) (negative ? -total : total);
     }
 
     /** "a fumbling peasant" → "fumbling peasant"; trims quotes / commas; null if empty or too long. */
