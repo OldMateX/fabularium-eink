@@ -116,6 +116,22 @@ public final class ScoreParser {
     private static final Pattern REPLY_RANK = Pattern.compile(
             "(?i)\\b(?:rank(?:ing)?|title)\\s+of\\s+([^.!\\n]+)|\\branked\\s+(?:as\\s+)?([^.!\\n]+)");
 
+    /**
+     * Arthur: The Quest for Excalibur has four scores (chivalry, wisdom, experience, quest). Its SCORE reply is
+     *   "You have 3 chivalry points, 5 wisdom points, 1 experience point, and 12 quest points."
+     * Only the QUEST points count for progress (the game's own bars run 0 to 100, so 100 is the maximum).
+     */
+    private static final Pattern REPLY_QUEST = Pattern.compile(
+            "(?i)\\byou\\s+have\\b[^.]*?(-?\\d+)\\s+quest\\s+points?\\b");
+    /** Arthur's rank: "...worthy of the rank of Earl." (ends at a full stop, comma, ! ? ; or the end of the line) */
+    private static final Pattern ARTHUR_RANK = Pattern.compile("(?i)\\brank\\s+of\\s+([^.,!?;\\n]+)");
+    /** The maximum for the quest points: the game's bars are percentages. */
+    public static final int QUEST_MAX = 100;
+    /** "[You have earned 2 chivalry points, 1 wisdom point, and 3 quest points.]" / "... earned 5 wisdom points and lost 1 chivalry point]" */
+    private static final Pattern QUEST_NOTICE = Pattern.compile("(?i)\\[\\s*you\\s+have\\s+([^\\]]*)\\]");
+    private static final Pattern QUEST_TOKEN = Pattern.compile(
+            "(?i)\\b(earned|lost)\\b|(\\d+)\\s+(chivalry|wisdom|experience|quest)\\s+points?\\b");
+
     private static final int MAX_RANK_LENGTH = 80;   // anything longer is probably not a rank
 
     private ScoreParser() {
@@ -154,6 +170,26 @@ public final class ScoreParser {
     public static Result parseReply(@Nullable String text) {
         Result r = new Result();
         if (text == null || text.isEmpty()) {
+            return r;
+        }
+
+        // Arthur's four-part score: the quest points are the score (checked first; nothing else prints this)
+        Matcher q = REPLY_QUEST.matcher(text);
+        int qAt = -1, qEnd = -1;
+        while (q.find()) {
+            r.score = toInt(q.group(1));
+            r.maxScore = QUEST_MAX;
+            qAt = q.start();
+            qEnd = q.end();
+        }
+        if (qAt >= 0) {
+            // The rank comes in the same reply: "...you have only proven yourself worthy of the rank of Earl."
+            String after = text.substring(qEnd, Math.min(text.length(), qEnd + 600));
+            Matcher rk = ARTHUR_RANK.matcher(after);
+            if (rk.find()) {
+                r.rank = cleanRank(rk.group(1));
+            }
+            r.reply = text.substring(qAt, Math.min(text.length(), qEnd + (rk.find(0) ? rk.end() : 0))).replaceAll("\\s+", " ").trim();
             return r;
         }
 
@@ -222,6 +258,34 @@ public final class ScoreParser {
         }
         r.reply = reply.replaceAll("\\s+", " ").trim();
         return r;
+    }
+
+    /**
+     * Arthur's score notices ("[You have earned 2 quest points.]", "[You have lost 1 quest point.]"):
+     * the net change in QUEST points in this text, or null if there is none.
+     */
+    @Nullable
+    public static Integer questChange(@Nullable String text) {
+        if (text == null || text.isEmpty()) {
+            return null;
+        }
+        Integer total = null;
+        Matcher n = QUEST_NOTICE.matcher(text);
+        while (n.find()) {
+            int sign = 1;
+            Matcher t = QUEST_TOKEN.matcher(n.group(1));
+            while (t.find()) {
+                if (t.group(1) != null) {
+                    sign = t.group(1).equalsIgnoreCase("lost") ? -1 : 1;
+                } else if (t.group(3).equalsIgnoreCase("quest")) {
+                    Integer v = toInt(t.group(2));
+                    if (v != null) {
+                        total = (total == null ? 0 : total) + sign * v;
+                    }
+                }
+            }
+        }
+        return total;
     }
 
     /** "a fumbling peasant" → "fumbling peasant"; trims quotes / commas; null if empty or too long. */

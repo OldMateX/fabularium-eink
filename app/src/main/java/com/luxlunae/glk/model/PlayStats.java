@@ -114,6 +114,18 @@ public final class PlayStats {
             mStatusNumberIsScore = true;
         }
         apply(r, true);
+        // Arthur tells you each time you earn or lose quest points: keep the running total between SCORE replies
+        // (a SCORE reply, handled above, sets it exactly; the game starts at 0)
+        if (r.score == null) {
+            Integer change = ScoreParser.questChange(text);
+            if (change != null && change != 0) {
+                mScore = Math.max(0, (mScore == null ? 0 : mScore) + change);
+                if (mMaxScore == null) {
+                    mMaxScore = ScoreParser.QUEST_MAX;
+                }
+                mDirty = true;
+            }
+        }
         maybeSave(nowMs, wallClockMs);
     }
 
