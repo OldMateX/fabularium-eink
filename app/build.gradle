@@ -10,6 +10,35 @@ if (keystorePropsFile.exists()) {
     logger.warn('WARNING: no keystore.properties - release builds are signed with the DEBUG key. Do not share them.')
 }
 
+// The garglk submodule (src/main/jni/garglk) is davidar's repository, so our small changes to it are kept here as
+// patches/garglk/*.patch and applied to it at the start of every build. Safe to repeat: a patch that is already
+// in is skipped (checked with `git apply --reverse --check`). Needs `git` on the PATH; if it can't be applied the
+// build carries on with a warning (the game still runs, only that patch's fix is missing).
+def garglkDir = file('src/main/jni/garglk')
+def garglkPatches = rootProject.file('patches/garglk').listFiles({ f -> f.name.endsWith('.patch') } as FileFilter)
+if (garglkDir.exists() && garglkPatches != null) {
+    garglkPatches.sort { it.name }.each { patch ->
+        def git = { String... args ->
+            def p = new ProcessBuilder(['git', '-C', garglkDir.absolutePath] + args.toList())
+                    .redirectErrorStream(true).start()
+            p.inputStream.text
+            p.waitFor()
+        }
+        try {
+            if (git('apply', '--ignore-whitespace', '--reverse', '--check', patch.absolutePath) == 0) {
+                // already applied
+            } else if (git('apply', '--ignore-whitespace', '--check', patch.absolutePath) == 0 &&
+                    git('apply', '--ignore-whitespace', patch.absolutePath) == 0) {
+                logger.lifecycle("Applied garglk patch ${patch.name}")
+            } else {
+                logger.warn("WARNING: garglk patch ${patch.name} does not apply (already changed by hand, or the submodule is a different version)")
+            }
+        } catch (Exception e) {
+            logger.warn("WARNING: could not run git to apply ${patch.name}: ${e.message}")
+        }
+    }
+}
+
 android {
     compileSdk 35
     ndkVersion '25.2.9519653'

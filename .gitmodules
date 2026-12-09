@@ -1,3 +1,4 @@
 [submodule "app/src/main/jni/garglk"]
 	path = app/src/main/jni/garglk
 	url = https://github.com/davidar/garglk.git
+	ignore = dirty

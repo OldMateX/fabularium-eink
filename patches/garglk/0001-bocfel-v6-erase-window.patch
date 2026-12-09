@@ -1,0 +1,19 @@
+diff --git a/terps/bocfel/screen.c b/terps/bocfel/screen.c
+index df5fb0f..8af258a 100644
+--- a/terps/bocfel/screen.c
++++ b/terps/bocfel/screen.c
+@@ -1058,6 +1058,14 @@ void zerase_window(void)
+       clear_window(upperwin);
+       break;
+     default:
++      /* V6 games (Arthur, Zork Zero, Shogun, Journey) have up to 8 windows, which this interpreter does not
++       * create (no V6 windowing). Erasing one of those windows is harmless: it has nothing on screen. Only
++       * complain about numbers that no version has. */
++      if(zversion == 6 && as_signed(zargs[0]) >= 2 && as_signed(zargs[0]) < 8)
++      {
++        clear_window(&windows[as_signed(zargs[0])]);
++        break;
++      }
+       show_message("@erase_window: unhandled window: %d", as_signed(zargs[0]));
+       break;
+   }
