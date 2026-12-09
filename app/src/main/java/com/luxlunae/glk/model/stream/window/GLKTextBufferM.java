@@ -70,12 +70,37 @@ public class GLKTextBufferM extends GLKTextWindowM {
     private final StringBuilder mRecentText = new StringBuilder();
     private static final int RECENT_TEXT_MAX = 6000;
 
+    private boolean mRecentInTag;   // ← NEW: inside a <tag> of HTML output (HTML TADS games)
+
     /** ← NEW: the plain text printed since the last call (then forgets it). */
     @NonNull
     public synchronized String takeRecentText() {
         String s = mRecentText.toString();
         mRecentText.setLength(0);
+        if (s.indexOf('&') >= 0) {   // a few HTML entities, from HTML output
+            s = s.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&");
+        }
         return s;
+    }
+
+    /** ← NEW: HTML output: keep only the text, not the <tags> (a tag may arrive in pieces). */
+    private synchronized void noteRecentHtml(@NonNull CharSequence s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (mRecentInTag) {
+                if (c == '>') {
+                    mRecentInTag = false;
+                }
+            } else if (c == '<') {
+                mRecentInTag = true;
+            } else {
+                sb.append(c);
+            }
+        }
+        if (sb.length() > 0) {
+            noteRecent(sb);
+        }
     }
 
     private synchronized void noteRecent(@NonNull CharSequence s) {
@@ -305,6 +330,7 @@ public class GLKTextBufferM extends GLKTextWindowM {
             if (mHTMLState != null) {
                 mHTMLState.appendInput(s);
                 Parser.process(mHTMLState);
+                noteRecentHtml(s);   // ← NEW: so a reply to SCORE in an HTML game is seen too
             } else {
                 GLKLogger.warn("GLKTextBufferM: putString: can't process HTML '" + s + "' as html state not initialised!");
             }
@@ -325,6 +351,7 @@ public class GLKTextBufferM extends GLKTextWindowM {
             if (mHTMLState != null) {
                 mHTMLState.appendInput((char) ch);
                 Parser.process(mHTMLState);
+                noteRecentHtml(String.valueOf((char) ch));   // ← NEW
             } else {
                 GLKLogger.warn("GLKTextBufferM: putChar: can't process HTML as html state not initialised!");
             }

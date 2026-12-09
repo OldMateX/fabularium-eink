@@ -100,6 +100,12 @@ public final class ScoreParser {
     /** "Grunk have 6 out of 7 so far." / "You have 3 points out of a possible 10 so far." */
     private static final Pattern REPLY_SCORE_SO_FAR = Pattern.compile(
             "(?i)\\b(-?\\d+)\\s+(?:points?\\s+)?out\\s+of\\s+(?:a\\s+possible\\s+)?(\\d+)(?:\\s+points?)?\\s+so\\s+far\\b");
+    /**
+     * score only, TADS wording: "You have achieved a score of 0 points out of a possible [picture] in 24 turns."
+     * (In HTML TADS games the maximum can be a picture, so there is no number to read after "out of".)
+     */
+    private static final Pattern REPLY_SCORE_OF = Pattern.compile(
+            "(?i)\\b(?:achieved\\s+)?(?:a\\s+)?score\\s+of\\s+(-?\\d+)\\b");
     /** score only: "Your score is 5." / "You have scored 10 points." */
     private static final Pattern REPLY_SCORE_ONLY = Pattern.compile(
             "(?i)\\b(?:your\\s+score\\s+is|you\\s+have\\s+(?:so\\s+far\\s+)?scored|you've\\s+scored|you\\s+scored)\\s+(-?\\d+)\\b");
@@ -176,6 +182,15 @@ public final class ScoreParser {
                 r.maxScore = null;
                 at = m2.start();
                 end = m2.end();
+            }
+        }
+        if (at < 0) {
+            Matcher m4 = REPLY_SCORE_OF.matcher(text);
+            while (m4.find()) {   // the last one wins
+                r.score = toInt(m4.group(1));
+                r.maxScore = null;
+                at = m4.start();
+                end = m4.end();
             }
         }
         if (at < 0) {
