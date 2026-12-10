@@ -50,6 +50,15 @@
             android:label="@string/texteditor_name"
             android:windowSoftInputMode="stateHidden" />
 
+        <!-- NEW: lets another app (a widget) ask for the statistics database to be brought up to date -->
+        <receiver
+            android:name=".StatsRefreshReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.oldmatex.fabularium.eink.action.REFRESH_STATS" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".RunProgramService"
             android:exported="false"

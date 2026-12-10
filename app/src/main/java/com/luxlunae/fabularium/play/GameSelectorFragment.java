@@ -235,6 +235,7 @@ public class GameSelectorFragment extends Fragment
     @Override
     public void onStart() {
         super.onStart();
+        com.luxlunae.glk.model.StatsDb.syncAllAsync(requireContext());   // ← NEW: opening Fabularium brings statistics.sqlite3 up to date
         loadGameList();
     }
 

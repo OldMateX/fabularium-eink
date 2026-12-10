@@ -33,14 +33,20 @@ import java.io.File;
  *               playthrough), high_score (best of any), max_score (the most there is), rank, turns
  * play_session  one row per time the game screen was in front: id_game, start_time (Unix s), duration (s),
  *               turns and score at the end
- * score_sample  the score over time: a row when a session ends, and about every half hour inside a long one
+ * score_sample  the score (and rank, turns) over time: a row when a session ends, and about every half hour inside a long one
+ * finished_at   (game) when the game was finished, Unix s: copied from info.ini [stats] finished_at ("yyyy-MM-dd HH:mm") if present
  * </pre>
  * Times are Unix seconds, like KOReader's. The schema carries a version (user_version) from day one.
  */
 public final class StatsDb implements PlayStats.Sink {
 
     public static final String FILE_NAME = "statistics.sqlite3";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
+
+    /** Sent (to everyone listening, e.g. a widget that registered for it) when a play session ends. Extra "ifid". */
+    public static final String ACTION_STATS_UPDATED = "io.github.oldmatex.fabularium.eink.action.STATS_UPDATED";
+    /** Send this to Fabularium (explicitly, setPackage) to bring the database up to date from every game's info.ini. */
+    public static final String ACTION_REFRESH_STATS = "io.github.oldmatex.fabularium.eink.action.REFRESH_STATS";
 
     @NonNull
     private final Context mContext;
@@ -72,7 +78,11 @@ public final class StatsDb implements PlayStats.Sink {
 
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-            // version 1 is the first; later versions add steps here (only ever add columns / tables)
+            // only ever add columns / tables
+            if (oldVersion < 2) {
+                db.execSQL("ALTER TABLE game ADD COLUMN finished_at integer");
+                db.execSQL("ALTER TABLE score_sample ADD COLUMN rank text");
+            }
         }
     }
 
@@ -86,7 +96,8 @@ public final class StatsDb implements PlayStats.Sink {
                     "total_play_time integer NOT NULL DEFAULT 0, " +
                     "times_played integer NOT NULL DEFAULT 0, " +
                     "last_open integer NOT NULL DEFAULT 0, " +
-                    "score integer, high_score integer, max_score integer, rank text, turns integer)",
+                    "score integer, high_score integer, max_score integer, rank text, turns integer, " +
+                    "finished_at integer)",
             "CREATE TABLE play_session (" +
                     "id integer PRIMARY KEY autoincrement, " +
                     "id_game integer NOT NULL, " +
@@ -100,7 +111,7 @@ public final class StatsDb implements PlayStats.Sink {
                     "id_game integer NOT NULL, " +
                     "id_session integer, " +
                     "time integer NOT NULL, " +
-                    "score integer NOT NULL, max_score integer, turns integer, " +
+                    "score integer NOT NULL, max_score integer, turns integer, rank text, " +
                     "UNIQUE (id_game, time), " +
                     "FOREIGN KEY(id_game) REFERENCES game(id))",
             "CREATE INDEX score_sample_time ON score_sample(time)"
@@ -123,11 +134,15 @@ public final class StatsDb implements PlayStats.Sink {
                     v.put("score", s.score);
                     v.put("max_score", s.maxScore);
                     v.put("turns", s.turns);
+                    v.put("rank", s.rank);
                     db.insertWithOnConflict("score_sample", null, v, SQLiteDatabase.CONFLICT_IGNORE);
                 }
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();
+            }
+            if (s.ended) {
+                notifyUpdated();
             }
         } catch (RuntimeException e) {
             // statistics must never break the game (locked file, full disk, ...): the next record() tries again
@@ -160,6 +175,10 @@ public final class StatsDb implements PlayStats.Sink {
         v.put("max_score", s.maxScore);
         v.put("rank", s.rank);
         v.put("turns", s.turns);
+        Long finished = parseDate(info.get(GameInfoFile.STATS, "finished_at"));
+        if (finished != null) {
+            v.put("finished_at", finished);
+        }
 
         Long id = null;
         Integer oldHigh = null;
@@ -196,6 +215,113 @@ public final class StatsDb implements PlayStats.Sink {
         try (Cursor c = db.rawQuery("SELECT id FROM play_session WHERE id_game = ? AND start_time = ?", key)) {
             return c.moveToFirst() ? c.getLong(0) : -1;
         }
+    }
+
+    private void notifyUpdated() {
+        try {
+            GameInfoFile info = GameInfoFile.load(mInfoFile);
+            mContext.sendBroadcast(new android.content.Intent(ACTION_STATS_UPDATED)
+                    .putExtra("ifid", info.get(GameInfoFile.GAME, "ifid")));
+        } catch (RuntimeException ignored) {
+            // nobody listening is fine
+        }
+    }
+
+    @Nullable
+    private static Long parseDate(@Nullable String s) {
+        if (s == null || s.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).parse(s.trim());
+            return d == null ? null : d.getTime() / 1000;
+        } catch (java.text.ParseException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Brings the database up to date from the info.ini of every game in GameData, without playing: adds games that
+     * aren't in it yet (with their saved totals), and copies the metadata you edited (title, headline, series, ...)
+     * and finished_at into the rows that are. Totals of games already in the database are left alone (the database
+     * is the record). Safe to run any time, from any thread; runs in the background when started with syncAllAsync.
+     */
+    public static void syncAll(@NonNull Context context) {
+        SQLiteDatabase db = null;
+        try {
+            File root = new File(com.luxlunae.glk.GLKConstants.getDir(context, null));
+            File data = new File(com.luxlunae.glk.GLKConstants.getDir(context, com.luxlunae.glk.GLKConstants.SUBDIR.GAMEDATA));
+            File[] dirs = data.listFiles();
+            if (dirs == null) {
+                return;
+            }
+            db = new Helper(context.getApplicationContext(), new File(root, FILE_NAME)).getWritableDatabase();
+            db.beginTransaction();
+            try {
+                for (File dir : dirs) {
+                    File f = new File(dir, GameInfoFile.FILE_NAME);
+                    if (dir.isDirectory() && f.isFile()) {
+                        syncOne(db, GameInfoFile.load(f), dir.getName());
+                    }
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            // the next run tries again
+        } finally {
+            if (db != null) {
+                db.close();
+            }
+        }
+    }
+
+    private static void syncOne(@NonNull SQLiteDatabase db, @NonNull GameInfoFile info, @NonNull String folderName) {
+        String ifid = clean(info.get(GameInfoFile.GAME, "ifid"));
+        if (ifid == null) {
+            return;   // only games with a known id (the folder name isn't a safe key)
+        }
+        ContentValues v = new ContentValues();
+        v.put("title", clean(info.get(GameInfoFile.METADATA, "title")));
+        v.put("authors", clean(info.get(GameInfoFile.METADATA, "author")));
+        v.put("headline", clean(info.get(GameInfoFile.METADATA, "headline")));
+        v.put("series", clean(info.get(GameInfoFile.METADATA, "series")));
+        v.put("language", clean(info.get(GameInfoFile.METADATA, "language")));
+        v.put("file", clean(info.get(GameInfoFile.GAME, "file")));
+        v.put("estimated_minutes", asInt(info.get(GameInfoFile.METADATA, "estimated_minutes")));
+        Long finished = parseDate(info.get(GameInfoFile.STATS, "finished_at"));
+        if (finished != null) {
+            v.put("finished_at", finished);
+        }
+        Long id = null;
+        try (Cursor c = db.rawQuery("SELECT id FROM game WHERE ifid = ?", new String[]{ifid})) {
+            if (c.moveToFirst()) {
+                id = c.getLong(0);
+            }
+        }
+        if (id != null) {
+            db.update("game", v, "id = ?", new String[]{String.valueOf(id)});
+            return;
+        }
+        // a game not in the database yet: start it from the totals in its info.ini
+        v.put("ifid", ifid);
+        v.put("total_play_time", info.getLong(GameInfoFile.STATS, "playtime_seconds", 0));
+        v.put("times_played", info.getLong(GameInfoFile.STATS, "times_played", 0));
+        Long last = parseDate(info.get(GameInfoFile.STATS, "last_played"));
+        v.put("last_open", last == null ? 0 : last);
+        v.put("score", asInt(info.get(GameInfoFile.STATS, "score")));
+        v.put("high_score", asInt(info.get(GameInfoFile.STATS, "high_score")));
+        v.put("max_score", asInt(info.get(GameInfoFile.STATS, "max_score")));
+        v.put("rank", clean(info.get(GameInfoFile.STATS, "rank")));
+        v.put("turns", asInt(info.get(GameInfoFile.STATS, "turns")));
+        db.insert("game", null, v);
+    }
+
+    /** syncAll on a background thread. */
+    public static void syncAllAsync(@NonNull Context context) {
+        final Context app = context.getApplicationContext();
+        new Thread(() -> syncAll(app), "StatsDb-sync").start();
     }
 
     @Nullable

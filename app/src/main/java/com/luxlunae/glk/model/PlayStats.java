@@ -39,6 +39,8 @@ public final class PlayStats {
     static final long RECORD_INTERVAL_MS = 5 * 60_000L;
     /** Every this many records (about half an hour) the score is also logged as a score_sample. */
     static final int SAMPLE_EVERY = 6;
+    /** No input for this long (the game just sits there) = the player left: the session ends at the last input. */
+    static final long IDLE_CAP_MS = 5 * 60_000L;
 
     /** One look at the numbers, for the statistics database (see StatsDb). Seconds are Unix seconds. */
     public static final class Snapshot {
@@ -49,6 +51,8 @@ public final class PlayStats {
         public String rank;
         /** Also log a score_sample row (when a score is known). */
         public boolean sample;
+        /** The session has ended (the game left the screen, or the player went idle). */
+        public boolean ended;
     }
 
     /** Receives a Snapshot every few minutes while playing and when the game leaves the screen. Must never throw. */
@@ -66,6 +70,7 @@ public final class PlayStats {
     private long mSessionStartMs = -1;  // -1 = not running
     private long mSessionStartWallMs;
     private long mLastRecordMs;
+    private long mLastActivityMs;       // when the game last waited for the player (each turn)
     private int mRecords;
     @Nullable
     private Sink mSink;
@@ -111,8 +116,29 @@ public final class PlayStats {
             mSessionStartWallMs = wallClockMs;
             mLastSaveMs = nowMs;
             mLastRecordMs = nowMs;
+            mLastActivityMs = nowMs;
             mRecords = 0;
+            record(0, wallClockMs, false, false);   // the row exists from the start: a crash keeps the session (and its start)
         }
+    }
+
+    /** Called each turn: if the player was away for IDLE_CAP_MS, the old session ends at the last input and a new one starts now. */
+    private void noteActivity(long nowMs, long wallClockMs) {
+        if (mSessionStartMs < 0) {
+            return;
+        }
+        if (nowMs - mLastActivityMs > IDLE_CAP_MS) {
+            long endMs = mLastActivityMs;
+            long endWall = wallClockMs - (nowMs - endMs);
+            long seconds = Math.max(0, (endMs - mSessionStartMs) / 1000);
+            mPlaySeconds += seconds;
+            mSessionStartMs = -1;
+            mDirty = true;
+            save(endWall);
+            record(seconds, endWall, true, true);
+            start(nowMs, wallClockMs);
+        }
+        mLastActivityMs = nowMs;
     }
 
     /** Where to also record sessions and score samples (statistics.sqlite3); null for none. */
@@ -131,19 +157,22 @@ public final class PlayStats {
         boolean ran = mSessionStartMs >= 0;
         long sessionSeconds = 0;
         if (ran) {
-            sessionSeconds = Math.max(0, (nowMs - mSessionStartMs) / 1000);
+            // asleep with the game open: the time after the last input doesn't count
+            long endMs = (nowMs - mLastActivityMs > IDLE_CAP_MS) ? mLastActivityMs : nowMs;
+            wallClockMs -= (nowMs - endMs);
+            sessionSeconds = Math.max(0, (endMs - mSessionStartMs) / 1000);
             mPlaySeconds += sessionSeconds;
             mSessionStartMs = -1;
             mDirty = true;
         }
         save(wallClockMs);
         if (ran) {
-            record(sessionSeconds, wallClockMs, true);   // the closing row of this session (+ a score sample)
+            record(sessionSeconds, wallClockMs, true, true);   // the closing row of this session (+ a score sample)
         }
     }
 
     /** Sends the numbers to the sink (if any): this session so far, and the totals. */
-    private void record(long sessionSeconds, long wallClockMs, boolean sample) {
+    private void record(long sessionSeconds, long wallClockMs, boolean sample, boolean ended) {
         Sink sink = mSink;
         if (sink == null) {
             return;
@@ -161,6 +190,7 @@ public final class PlayStats {
         s.turns = mTurns;
         s.rank = mRank;
         s.sample = sample;
+        s.ended = ended;
         try {
             sink.record(s);
         } catch (Throwable ignored) {
@@ -173,12 +203,13 @@ public final class PlayStats {
         if (mSink != null && mSessionStartMs >= 0 && nowMs - mLastRecordMs >= RECORD_INTERVAL_MS) {
             mLastRecordMs = nowMs;
             mRecords++;
-            record(Math.max(0, (nowMs - mSessionStartMs) / 1000), wallClockMs, mRecords % SAMPLE_EVERY == 0);
+            record(Math.max(0, (nowMs - mSessionStartMs) / 1000), wallClockMs, mRecords % SAMPLE_EVERY == 0, false);
         }
     }
 
     /** Text of the status line (all rows of the text grid, joined with \n). */
     public synchronized void onStatusText(@Nullable String text, long nowMs, long wallClockMs) {
+        noteActivity(nowMs, wallClockMs);
         ScoreParser.Result r = ScoreParser.parseStatus(text);
         mStatusNumber = r.trailing;
         if (mStatusNumberIsScore && r.score == null && r.trailing != null) {
@@ -190,6 +221,7 @@ public final class PlayStats {
 
     /** New story text; looked at for a reply to SCORE. */
     public synchronized void onStoryText(@Nullable String text, long nowMs, long wallClockMs) {
+        noteActivity(nowMs, wallClockMs);
         ScoreParser.Result r = ScoreParser.parseReply(text);
         // If the unlabelled number on the status line equals the score the game just reported (and isn't just the
         // turn count), the status line shows the score: follow it from now on, so the score stays current without
