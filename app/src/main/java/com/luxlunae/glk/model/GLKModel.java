@@ -839,8 +839,15 @@ public class GLKModel extends AndroidViewModel {
 
         // ← NEW: start keeping this game's stats (info.ini in its GameData folder)
         if (mGameDataPath != null) {
-            mPlayStats = new PlayStats(new File(mGameDataPath, GameInfoFile.FILE_NAME), mGameName);
+            File infoFile = new File(mGameDataPath, GameInfoFile.FILE_NAME);
+            mPlayStats = new PlayStats(infoFile, mGameName);
             mPlayStats.countNewSession();
+            try {
+                // also keep sessions and score samples in statistics.sqlite3 (next to fab.ini, above GameData)
+                mPlayStats.setSink(new StatsDb(getApplicationContext(), new File(GLKConstants.getDir(getApplicationContext(), null)), infoFile, mGameName));
+            } catch (IOException | RuntimeException e) {
+                GLKLogger.warn("GLKModel: no statistics database: " + e);
+            }
         }
 
         // Now read in configuration file overrides for these settings, if any
@@ -1666,7 +1673,7 @@ public class GLKModel extends AndroidViewModel {
     /** ← NEW: the game screen is showing: play time runs. */
     public void statsResume() {
         if (mPlayStats != null) {
-            mPlayStats.start(android.os.SystemClock.elapsedRealtime());
+            mPlayStats.start(android.os.SystemClock.elapsedRealtime(), System.currentTimeMillis());
         }
     }
 

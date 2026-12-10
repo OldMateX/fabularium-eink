@@ -35,6 +35,26 @@ import java.util.Locale;
 public final class PlayStats {
 
     private static final long SAVE_INTERVAL_MS = 30_000L;
+    /** How often (while playing) a row is written to statistics.sqlite3: every few minutes is plenty. */
+    static final long RECORD_INTERVAL_MS = 5 * 60_000L;
+    /** Every this many records (about half an hour) the score is also logged as a score_sample. */
+    static final int SAMPLE_EVERY = 6;
+
+    /** One look at the numbers, for the statistics database (see StatsDb). Seconds are Unix seconds. */
+    public static final class Snapshot {
+        public long sessionStartSec, sessionSeconds, totalSeconds, timesPlayed, lastOpenSec;
+        @Nullable
+        public Integer score, highScore, maxScore, turns;
+        @Nullable
+        public String rank;
+        /** Also log a score_sample row (when a score is known). */
+        public boolean sample;
+    }
+
+    /** Receives a Snapshot every few minutes while playing and when the game leaves the screen. Must never throw. */
+    public interface Sink {
+        void record(@NonNull Snapshot s);
+    }
 
     @NonNull
     private final File mFile;
@@ -44,6 +64,13 @@ public final class PlayStats {
     private long mPlaySeconds;          // total, as saved
     private long mTimesPlayed;
     private long mSessionStartMs = -1;  // -1 = not running
+    private long mSessionStartWallMs;
+    private long mLastRecordMs;
+    private int mRecords;
+    @Nullable
+    private Sink mSink;
+    @Nullable
+    private Integer mHighScore;         // best score of any playthrough
     private long mLastSaveMs;
     private boolean mDirty;
 
@@ -62,6 +89,10 @@ public final class PlayStats {
         mPlaySeconds = Math.max(0, g.getLong(GameInfoFile.STATS, "playtime_seconds", 0));
         mTimesPlayed = Math.max(0, g.getLong(GameInfoFile.STATS, "times_played", 0));
         mScore = intOrNull(g, "score");
+        mHighScore = intOrNull(g, "high_score");
+        if (mScore != null && (mHighScore == null || mScore > mHighScore)) {
+            mHighScore = mScore;
+        }
         mMaxScore = intOrNull(g, "max_score");
         mTurns = intOrNull(g, "turns");
         String rank = g.get(GameInfoFile.STATS, "rank");
@@ -70,10 +101,23 @@ public final class PlayStats {
 
     /** The game screen came to the front. Safe to call twice. */
     public synchronized void start(long nowMs) {
+        start(nowMs, System.currentTimeMillis());
+    }
+
+    /** As start(nowMs), with the wall-clock time the session began (for the statistics database). */
+    public synchronized void start(long nowMs, long wallClockMs) {
         if (mSessionStartMs < 0) {
             mSessionStartMs = nowMs;
+            mSessionStartWallMs = wallClockMs;
             mLastSaveMs = nowMs;
+            mLastRecordMs = nowMs;
+            mRecords = 0;
         }
+    }
+
+    /** Where to also record sessions and score samples (statistics.sqlite3); null for none. */
+    public synchronized void setSink(@Nullable Sink sink) {
+        mSink = sink;
     }
 
     /** Call once per play session (game launch), not on every resume. */
@@ -84,12 +128,53 @@ public final class PlayStats {
 
     /** The game screen went to the background / closed: adds the time and saves. */
     public synchronized void stop(long nowMs, long wallClockMs) {
-        if (mSessionStartMs >= 0) {
-            mPlaySeconds += Math.max(0, (nowMs - mSessionStartMs) / 1000);
+        boolean ran = mSessionStartMs >= 0;
+        long sessionSeconds = 0;
+        if (ran) {
+            sessionSeconds = Math.max(0, (nowMs - mSessionStartMs) / 1000);
+            mPlaySeconds += sessionSeconds;
             mSessionStartMs = -1;
             mDirty = true;
         }
         save(wallClockMs);
+        if (ran) {
+            record(sessionSeconds, wallClockMs, true);   // the closing row of this session (+ a score sample)
+        }
+    }
+
+    /** Sends the numbers to the sink (if any): this session so far, and the totals. */
+    private void record(long sessionSeconds, long wallClockMs, boolean sample) {
+        Sink sink = mSink;
+        if (sink == null) {
+            return;
+        }
+        Snapshot s = new Snapshot();
+        s.sessionStartSec = mSessionStartWallMs / 1000;
+        s.sessionSeconds = sessionSeconds;
+        // mPlaySeconds already includes the session once it has stopped; while running it does not
+        s.totalSeconds = mPlaySeconds + (mSessionStartMs >= 0 ? sessionSeconds : 0);
+        s.timesPlayed = mTimesPlayed;
+        s.lastOpenSec = wallClockMs / 1000;
+        s.score = mScore;
+        s.highScore = mHighScore;
+        s.maxScore = mMaxScore;
+        s.turns = mTurns;
+        s.rank = mRank;
+        s.sample = sample;
+        try {
+            sink.record(s);
+        } catch (Throwable ignored) {
+            // statistics must never break the game
+        }
+    }
+
+    /** While playing: every RECORD_INTERVAL_MS write a row; every SAMPLE_EVERY-th one also logs the score. */
+    private void maybeRecord(long nowMs, long wallClockMs) {
+        if (mSink != null && mSessionStartMs >= 0 && nowMs - mLastRecordMs >= RECORD_INTERVAL_MS) {
+            mLastRecordMs = nowMs;
+            mRecords++;
+            record(Math.max(0, (nowMs - mSessionStartMs) / 1000), wallClockMs, mRecords % SAMPLE_EVERY == 0);
+        }
     }
 
     /** Text of the status line (all rows of the text grid, joined with \n). */
@@ -120,6 +205,9 @@ public final class PlayStats {
             Integer change = ScoreParser.questChange(text);
             if (change != null && change != 0) {
                 mScore = Math.max(0, (mScore == null ? 0 : mScore) + change);
+                if (mHighScore == null || mScore > mHighScore) {
+                    mHighScore = mScore;
+                }
                 if (mMaxScore == null) {
                     mMaxScore = ScoreParser.QUEST_MAX;
                 }
@@ -135,6 +223,10 @@ public final class PlayStats {
         }
         if (r.score != null && !r.score.equals(mScore)) {
             mScore = r.score;
+            mDirty = true;
+        }
+        if (mScore != null && (mHighScore == null || mScore > mHighScore)) {
+            mHighScore = mScore;   // the best of any playthrough: it stays when a new playthrough starts again from 0
             mDirty = true;
         }
         // A maximum is only known from some status lines / replies: never erase a known one
@@ -158,6 +250,7 @@ public final class PlayStats {
             save(wallClockMs);
             mLastSaveMs = nowMs;
         }
+        maybeRecord(nowMs, wallClockMs);
     }
 
     /** Writes [stats] now (if anything changed). */
@@ -172,6 +265,7 @@ public final class PlayStats {
         g.set(GameInfoFile.STATS, "last_played", formatDate(wallClockMs));
         setOrRemove(g, "turns", mTurns);
         setOrRemove(g, "score", mScore);
+        setOrRemove(g, "high_score", mHighScore);
         setOrRemove(g, "max_score", mMaxScore);
         if (mRank != null) {
             g.set(GameInfoFile.STATS, "rank", mRank);
