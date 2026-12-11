@@ -43,7 +43,9 @@ public final class StatsDb implements PlayStats.Sink {
     public static final String FILE_NAME = "statistics.sqlite3";
     private static final int VERSION = 2;
 
-    /** Sent (to everyone listening, e.g. a widget that registered for it) when a play session ends. Extra "ifid". */
+    /** The widget / tracker app that wants to hear about it (Tale Tally). */
+    public static final String STATS_LISTENER_PACKAGE = "io.github.oldmatex.taletally";
+    /** Sent to {@link #STATS_LISTENER_PACKAGE} (explicitly, so its manifest receiver gets it too) when a play session ends. Extra "ifid". */
     public static final String ACTION_STATS_UPDATED = "io.github.oldmatex.fabularium.eink.action.STATS_UPDATED";
     /** Send this to Fabularium (explicitly, setPackage) to bring the database up to date from every game's info.ini. */
     public static final String ACTION_REFRESH_STATS = "io.github.oldmatex.fabularium.eink.action.REFRESH_STATS";
@@ -221,6 +223,7 @@ public final class StatsDb implements PlayStats.Sink {
         try {
             GameInfoFile info = GameInfoFile.load(mInfoFile);
             mContext.sendBroadcast(new android.content.Intent(ACTION_STATS_UPDATED)
+                    .setPackage(STATS_LISTENER_PACKAGE)
                     .putExtra("ifid", info.get(GameInfoFile.GAME, "ifid")));
         } catch (RuntimeException ignored) {
             // nobody listening is fine
