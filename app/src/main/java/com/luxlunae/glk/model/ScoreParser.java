@@ -372,7 +372,29 @@ public final class ScoreParser {
         return (int) (negative ? -total : total);
     }
 
-    /** "a fumbling peasant" → "fumbling peasant"; trims quotes / commas; null if empty or too long. */
+    /** "earl" gives "Earl", "lord of the manor" gives "Lord of the Manor" (small words stay lower case, except first). */
+    @Nullable
+    static String titleCase(@Nullable String s) {
+        if (s == null) {
+            return null;
+        }
+        String[] w = s.split(" ");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < w.length; i++) {
+            String t = w[i];
+            if (t.isEmpty()) {
+                continue;
+            }
+            boolean small = i > 0 && (t.equals("of") || t.equals("the") || t.equals("and") || t.equals("de") || t.equals("von"));
+            if (b.length() > 0) {
+                b.append(' ');
+            }
+            b.append(small ? t : t.substring(0, 1).toUpperCase(Locale.ROOT) + t.substring(1));
+        }
+        return b.toString();
+    }
+
+    /** "a fumbling peasant" → "Fumbling Peasant"; trims quotes / commas; null if empty or too long. */
     @Nullable
     static String cleanRank(@Nullable String s) {
         if (s == null) {
@@ -389,7 +411,7 @@ public final class ScoreParser {
         if (t.isEmpty() || t.length() > MAX_RANK_LENGTH) {
             return null;
         }
-        return t;
+        return titleCase(t);   // every rank in Title Case: "earl" gives "Earl" (capitals already there are kept)
     }
 
     @Nullable
