@@ -3,17 +3,41 @@
 <img width="1080" height="2340" alt="Screenshot_20261206_132646_Fabularium-Eink" src="https://github.com/user-attachments/assets/3a757417-5944-45a8-9a95-60330a633424" />
 # Fabularium (e-ink fork)
 
-This fork targets **e-ink Android tablets**. It uses a high-contrast black-on-white theme throughout (library, file browser, editor, dialogs, built-in keyboard, in-game defaults). E-ink mode has minimal animations and shadows, and an updated build toolchain (AGP 7.4, Gradle 7.6, JDK 17, NDK r25). See [AGENTS.md](AGENTS.md) for build, test and theming notes.
+A fork of [Fabularium](https://github.com/tccowper/fabularium) targeting e-ink Android tablets, built on the work of [Aex12](https://github.com/Aex12).
 
-If you already had Fabularium installed, use *Import Fabularium Data* from the game library's overflow menu to Import your Game Library and Metadata, and rename the GameData subfolders according to the same naming convention as Gargoyle so that instead of being named for the Interactive Fiction Database ID number they're named for the game's name and extension. *Create E-ink Covers* makes cover images available that work better 
+## What this fork adds
 
-I've forked the work of Aex12 to add some tweaks for my own Eink usability. Including an update of Java and (more details) so that Day / Night theming is possible with the idea of also being compatible with LED and OLED tablets and phones.
+**E-ink & theming**
+- High-contrast black-on-white theme throughout (library, file browser, editor, dialogs, built-in keyboard, in-game defaults)
+- Minimal animations and shadows in e-ink mode
+- Material 3 Day/Night theming (also compatible with LED and OLED tablets/phones)
+- **Create E-ink Covers** – generates cover images that display well on e-ink
 
-I've tweaked the original metadata import to have some bulk options, as well as fixed some weird display issues where the html code appeared instead of *&*, *'*, *"* marks and line breaks not appearing in the imported metadata. The rest is just usability tweaks for myself (and hopefully others):
-- Page Up / Down using volume buttons
-- A Command Keyboard (toggleable, and editable in the same way as keyboard.ini)
-- Autosave every 5 minutes and when you leave the app, with an offer to restore next time (`autosave` in fab.ini sets the minutes; 0 turns it off)
+**Score, Rank & Statistics**
+- Score reading: handles "N out of M so far", unlabelled status-line scores, HTML games ("a score of N"), and word-form numbers (e.g. "one hundred and ten")
+- Rank reading: works from text output even when the interpreter doesn't expose it as a structured setting; shown in Title Case for every game
+- Per-app Score & Rank control – enable/disable individually for each game
+- Auto-fetch current score (off by default)
+- `statistics.sqlite3` – tracks play sessions and score samples locally
+- Session-ended broadcast to [Tale Tally](https://github.com/OldMateX/taletally)
 
+**Metadata & import**
+- **Import Fabularium Data** – migrate your existing Game Library and Metadata from a prior Fabularium install (game library overflow menu). Rename GameData subfolders to match the Gargoyle naming convention (game name + extension, not IFDB ID).
+- Bulk metadata import options
+- Fixed HTML entity display in imported metadata (`&`, `'`, `"`, line breaks)
+- Get Metadata runs in the background (toast instead of blocking pop-up)
+- `estimated_minutes` key in `info.ini` [metadata] section (for Readblio)
+
+**Usability**
+- Page Up / Page Down via volume buttons
+- Command Keyboard – toggleable, editable in `keyboard.ini`
+- Autosave every 5 minutes and on app exit, with restore offer on next launch (`autosave` in `fab.ini`; 0 disables)
+
+**Build**
+- AGP 7.4, Gradle 7.6, JDK 17, NDK r25
+- Garglk (bocfel) patch applied automatically at build time (fixes `@erase_window -3` in V6 games)
+
+See `AGENTS.md` for build, test and theming notes.
 ---
 
 ## About
