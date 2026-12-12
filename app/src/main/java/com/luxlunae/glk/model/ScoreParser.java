@@ -119,11 +119,12 @@ public final class ScoreParser {
     /**
      * Arthur: The Quest for Excalibur has four scores (chivalry, wisdom, experience, quest). Its SCORE reply is
      *   "You have three chivalry points, five wisdom points, one experience point, and twelve quest points."
-     * (the game prints the numbers as WORDS: "one hundred and ten"; digits are read too)
+     * (the game prints the numbers as WORDS: "one hundred and ten"; digits are read too).
+     *   Not to be mixed up with its notices "[You have earned two quest points.]", which are changes, not totals.
      * Only the QUEST points count for progress (the game's own bars run 0 to 100, so 100 is the maximum).
      */
     private static final Pattern REPLY_QUEST = Pattern.compile(
-            "(?i)\\byou\\s+have\\b[^.]*?\\bquest\\s+points?\\b");
+            "(?i)\\byou\\s+have\\b(?!\\s+(?:earned|lost)\\b)[^.]*?\\bquest\\s+points?\\b");
     /** Arthur's rank: "...worthy of the rank of Earl." (ends at a full stop, comma, ! ? ; or the end of the line) */
     private static final Pattern ARTHUR_RANK = Pattern.compile("(?i)\\brank\\s+of\\s+([^.,!?;\\n]+)");
     /** The maximum for the quest points: the game's bars are percentages. */

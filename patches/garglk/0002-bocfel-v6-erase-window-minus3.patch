@@ -1,0 +1,19 @@
+diff --git a/terps/bocfel/screen.c b/terps/bocfel/screen.c
+--- a/terps/bocfel/screen.c
++++ b/terps/bocfel/screen.c
+@@ -1039,6 +1039,15 @@
+ #ifdef ZTERP_GLK
+   switch(as_signed(zargs[0]))
+   {
++    case -3:
++      /* Not in the Z-machine standard, but Arthur (V6) sends it. Like Frotz, take it as "the current window". */
++      if(zversion == 6)
++      {
++        clear_window(curwin);
++        break;
++      }
++      show_message("@erase_window: unhandled window: %d", as_signed(zargs[0]));
++      break;
+     case -2:
+       for(int i = 0; i < 8; i++) clear_window(&windows[i]);
+       break;
